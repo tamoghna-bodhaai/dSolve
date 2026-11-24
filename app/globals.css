@@ -1,0 +1,265 @@
+@import "tailwindcss";
+@import "katex/dist/katex.min.css";
+
+/* ── tokens ──────────────────────────────────────────────────────────────── */
+
+/* Light is the base palette. The dark values live once, as inert `--d-*`
+   custom properties, and are remapped onto the live names by the two blocks
+   below — so adding a token means editing one list, not three.
+
+   All three blocks are wrapped in a single explicit `@layer base`, and that is
+   load-bearing. Left unlayered, Lightning CSS hoists the two dark blocks into
+   Tailwind's `base` layer (it rewrites them for `color-scheme`) while leaving
+   the light `:root` unlayered — and an unlayered declaration beats every
+   layer no matter its specificity, so the light values won even with
+   `data-theme="dark"` set. Naming the layer here keeps all three in the same
+   one, where specificity decides and `:root[data-theme="dark"]` wins. */
+
+@layer base {
+  :root {
+    color-scheme: light;
+
+    --paper: #f4f6f9;
+    --card: #ffffff;
+    --ink: #161b2e;
+    --ink-2: #596078;
+    --rule: #dbe0e9;
+    --rule-strong: #c3cad8;
+    --mark: #be3a2b;
+    --mark-soft: #fdf1ef;
+    --on-mark: #ffffff;
+    --work: #2b55d0;
+    --work-soft: #eef2fd;
+    --grid: #dde3ec;
+
+    --d-paper: #0f121a;
+    --d-card: #161a25;
+    --d-ink: #e9ecf3;
+    --d-ink-2: #9ba3b8;
+    --d-rule: #262c3b;
+    --d-rule-strong: #38404f;
+    --d-mark: #ff6f5e;
+    --d-mark-soft: #2a1714;
+    --d-on-mark: #1a0f0d;
+    --d-work: #7a9fff;
+    --d-work-soft: #151d33;
+    --d-grid: #1c2230;
+  }
+
+  /* The remap. */
+
+  @media (prefers-color-scheme: dark) {
+    /* Pre-script and no-JS: follow the system unless light was pinned. */
+    :root:not([data-theme="light"]) {
+      color-scheme: dark;
+      --paper: var(--d-paper);
+      --card: var(--d-card);
+      --ink: var(--d-ink);
+      --ink-2: var(--d-ink-2);
+      --rule: var(--d-rule);
+      --rule-strong: var(--d-rule-strong);
+      --mark: var(--d-mark);
+      --mark-soft: var(--d-mark-soft);
+      --on-mark: var(--d-on-mark);
+      --work: var(--d-work);
+      --work-soft: var(--d-work-soft);
+      --grid: var(--d-grid);
+    }
+  }
+
+  /* An explicit choice wins in both directions. `lib/theme.ts` resolves
+     "system" to a concrete value before paint, so this is the normal path. */
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --paper: var(--d-paper);
+    --card: var(--d-card);
+    --ink: var(--d-ink);
+    --ink-2: var(--d-ink-2);
+    --rule: var(--d-rule);
+    --rule-strong: var(--d-rule-strong);
+    --mark: var(--d-mark);
+    --mark-soft: var(--d-mark-soft);
+    --on-mark: var(--d-on-mark);
+    --work: var(--d-work);
+    --work-soft: var(--d-work-soft);
+    --grid: var(--d-grid);
+  }
+}
+
+@theme inline {
+  --color-paper: var(--paper);
+  --color-card: var(--card);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-rule: var(--rule);
+  --color-rule-strong: var(--rule-strong);
+  --color-mark: var(--mark);
+  --color-mark-soft: var(--mark-soft);
+  --color-on-mark: var(--on-mark);
+  --color-work: var(--work);
+  --color-work-soft: var(--work-soft);
+
+  --font-sans: var(--font-plex-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-serif: var(--font-plex-serif), ui-serif, Georgia, serif;
+  --font-mono: var(--font-plex-mono), ui-monospace, monospace;
+}
+
+/* ── base ────────────────────────────────────────────────────────────────── */
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  background-color: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-sans), sans-serif;
+  /* The page itself must never scroll sideways; wide content scrolls inside
+     its own container instead. See .scroll-x below. */
+  overflow-x: hidden;
+}
+
+:focus-visible {
+  outline: 2px solid var(--work);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+/* Mono eyebrows: question numbers, units, model names.
+   Named `.eyebrow`, not `.label`: Mermaid renders node text inside elements
+   with class="label", so a global `.label` rule silently restyles every flow
+   diagram on the page. */
+.eyebrow {
+  font-family: var(--font-mono), monospace;
+  font-size: 0.6875rem;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+}
+
+/* The one textured surface: the capture frame reads as rough-work paper. */
+.graph-paper {
+  background-image:
+    linear-gradient(to right, var(--grid) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--grid) 1px, transparent 1px);
+  background-size: 22px 22px;
+  background-position: center;
+}
+
+/* ── wide content ────────────────────────────────────────────────────────── */
+
+/* Long equations, tables and circuits scroll within themselves. Without this,
+   a single wide display equation drags the whole page sideways on a phone —
+   the most common way a maths UI breaks on mobile. */
+.scroll-x {
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+}
+
+/* ── mathematics ─────────────────────────────────────────────────────────── */
+
+.math-body {
+  font-family: var(--font-serif), serif;
+  font-size: 1rem;
+  line-height: 1.7;
+}
+
+.math-body > * + * {
+  margin-top: 0.75em;
+}
+
+.math-body :where(strong) {
+  font-weight: 600;
+}
+
+.math-body :where(ul, ol) {
+  padding-left: 1.3em;
+}
+
+.math-body :where(ul) {
+  list-style: disc;
+}
+
+.math-body :where(ol) {
+  list-style: decimal;
+}
+
+.math-body :where(li) + :where(li) {
+  margin-top: 0.3em;
+}
+
+.math-body :where(code) {
+  font-family: var(--font-mono), monospace;
+  font-size: 0.9em;
+  background: var(--work-soft);
+  padding: 0.1em 0.35em;
+  border-radius: 3px;
+}
+
+.math-body :where(a) {
+  color: var(--work);
+  text-decoration: underline;
+}
+
+/* KaTeX display blocks get their own scroll container, generated by
+   MathMarkdown wrapping them — but guard here too in case one slips through. */
+.math-body :where(.katex-display) {
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  padding-block: 0.4em;
+}
+
+.katex {
+  /* KaTeX defaults to 1.21em, which fights a serif body at phone sizes. */
+  font-size: 1.05em;
+}
+
+.katex-display {
+  margin-block: 0.6em;
+}
+
+/* ── motion ──────────────────────────────────────────────────────────────── */
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.rise {
+  animation: rise 0.34s cubic-bezier(0.2, 0.7, 0.3, 1) both;
+}
+
+@keyframes pulse-rule {
+  0%,
+  100% {
+    opacity: 0.45;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.pulsing {
+  animation: pulse-rule 1.4s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

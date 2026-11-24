@@ -1,0 +1,17 @@
+# Local Postgres for development. `docker compose up -d`, then
+#   DATABASE_URL=postgres://dsolve:dsolve@localhost:5432/dsolve
+# and `npm run db:migrate`. No Docker? `npm run db:dev` runs an in-process
+# Postgres (PGlite) on port 54329 instead — fine for one developer.
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: dsolve
+      POSTGRES_PASSWORD: dsolve
+      POSTGRES_DB: dsolve
+    ports:
+      - "5432:5432"
+    volumes:
+      - dsolve-pg:/var/lib/postgresql/data
+volumes:
+  dsolve-pg:

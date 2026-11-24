@@ -1,0 +1,18 @@
+/node_modules
+/.next
+/out
+/build
+# Every env file except the template. The previous `.env*.local` pattern
+# did not cover `.env.local.example`, so a key pasted into the template
+# would have been committed.
+.env
+.env.*
+!.env.local.example
+*.tsbuildinfo
+next-env.d.ts
+/fixtures/*
+!/fixtures/.gitkeep
+.DS_Store
+
+# local PGlite database (npm run db:dev)
+/.data
