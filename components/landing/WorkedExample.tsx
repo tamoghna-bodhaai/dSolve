@@ -37,7 +37,8 @@ export function WorkedExample({ heading, description }: { heading: string; descr
           src="/landing/notebook.webp"
           alt=""
           fill
-          preload
+          loading="eager"
+          fetchPriority="high"
           sizes="(max-width: 720px) 100vw, 60vw"
         />
         <div className={styles.sample}>
@@ -62,6 +63,7 @@ export function WorkedExample({ heading, description }: { heading: string; descr
                   src="/landing/notebook.webp"
                   alt="Notebook with the handwritten equation x squared minus five x plus six equals zero"
                   fill
+                  loading="eager"
                   sizes="(max-width: 720px) 88vw, 36vw"
                 />
               </div>
@@ -107,32 +109,6 @@ export function SolutionSteps({ highlight = false }: { highlight?: boolean }) {
           </li>
         ))}
       </ol>
-    </div>
-  );
-}
-
-export function LandingPractice() {
-  const [choice, setChoice] = useState<"correct" | "retry" | null>(null);
-
-  return (
-    <div className={styles.practiceCard}>
-      <fieldset>
-        <legend aria-label="Solve x squared minus seven x plus twelve equals zero">
-          Solve <MathInline>{"$x^2-7x+12=0$"}</MathInline>.
-        </legend>
-        <label>
-          <input type="radio" name="landing-practice" checked={choice === "correct"} onChange={() => setChoice("correct")} />
-          3 and 4
-        </label>
-        <label>
-          <input type="radio" name="landing-practice" checked={choice === "retry"} onChange={() => setChoice("retry")} />
-          2 and 6
-        </label>
-      </fieldset>
-      <p className={styles.feedback} aria-live="polite">
-        {choice === "correct" && <>Correct. <MathInline>{"$(x-3)(x-4)=0$"}</MathInline>.</>}
-        {choice === "retry" && "Try again. Which two numbers multiply to 12 and add to 7?"}
-      </p>
     </div>
   );
 }

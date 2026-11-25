@@ -19,13 +19,11 @@ if (key) {
       // Anonymous visitors to the landing page don't become person profiles
       // until they sign in and are identified.
       person_profiles: "identified_only",
-      capture_exceptions: true,
-      session_recording: {
-        maskAllInputs: true,
-        // Students photograph handwritten work and questions: never record
-        // images or canvases (diagrams, the photo editor).
-        blockSelector: "img, canvas, video",
-      },
+      // Questions and answers can appear in rendered text and error payloads.
+      // Capture page views and explicit product events without recording them.
+      autocapture: false,
+      capture_exceptions: false,
+      disable_session_recording: true,
       // The admin panel shows every student's data: send nothing from it.
       before_send: (event) => (window.location.pathname.startsWith("/admin") ? null : event),
     });

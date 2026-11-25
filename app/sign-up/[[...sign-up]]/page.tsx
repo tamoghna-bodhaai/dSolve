@@ -7,7 +7,7 @@ export const metadata: Metadata = { title: "Create your account — dSolve" };
 export default function SignUpPage() {
   return (
     <AuthFrame title="Create your account" blurb="Free credits to start. Photograph a question and get the full working.">
-      <SignUp path="/sign-up" signInUrl="/sign-in" fallbackRedirectUrl="/solve" />
+      <SignUp path="/sign-up" signInUrl="/sign-in" />
     </AuthFrame>
   );
 }

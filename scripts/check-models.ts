@@ -9,7 +9,7 @@
  *
  *   npm run check:models
  */
-import { PRICES, PRICES_CHECKED_ON, honorsOutputCap } from "../lib/models";
+import { PRICES_CHECKED_ON, catalog, honorsOutputCap } from "../lib/models";
 import {
   allConfiguredModels,
   checkerModel,
@@ -74,7 +74,7 @@ async function main() {
 
     // The budget planner trusts lib/models.ts; a stale price there means
     // answers quietly cost more than the cap says.
-    const known = PRICES[id];
+    const known = catalog()[id];
     const liveIn = Number(m.pricing?.prompt ?? NaN) * 1e6;
     const liveOut = Number(m.pricing?.completion ?? NaN) * 1e6;
     const drifted = (planned: number, live: number) =>

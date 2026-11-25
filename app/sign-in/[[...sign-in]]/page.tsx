@@ -7,8 +7,7 @@ export const metadata: Metadata = { title: "Sign in — dSolve" };
 export default function SignInPage() {
   return (
     <AuthFrame title="Sign in" blurb="Your saved solutions, doubts and practice follow you to any device.">
-      {/* Clerk honours ?redirect_url= (set by proxy.ts) before this fallback. */}
-      <SignIn path="/sign-in" signUpUrl="/sign-up" fallbackRedirectUrl="/solve" />
+      <SignIn path="/sign-in" signUpUrl="/sign-up" />
     </AuthFrame>
   );
 }

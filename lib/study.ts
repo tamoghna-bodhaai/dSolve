@@ -1,7 +1,7 @@
 import { NoObjectGeneratedError, Output, streamText } from "ai";
 import { z } from "zod";
 import { Budget, type CallRecord, type CallRole } from "./budget";
-import { cfgUsd } from "./config";
+import { cfgEffort, cfgInt, cfgUsd, reasoningTokens } from "./config";
 import { affordableOutputTokens, costOf, estimateTokens, worstCaseCost } from "./models";
 import { openrouter } from "./openrouter";
 import {
@@ -79,8 +79,8 @@ export const PracticeRequestSchema = z.object({
 
 /* ---------------------------------------------------------------- budgets */
 
-export const tutorBudgetUsd = () => cfgUsd("DSOLVE_TUTOR_BUDGET_USD", 0.01);
-export const practiceBudgetUsd = () => cfgUsd("DSOLVE_PRACTICE_BUDGET_USD", 0.06);
+export const tutorBudgetUsd = () => cfgUsd("DSOLVE_TUTOR_BUDGET_USD");
+export const practiceBudgetUsd = () => cfgUsd("DSOLVE_PRACTICE_BUDGET_USD");
 
 export class StudyBudgetError extends Error {
   constructor() {
@@ -230,7 +230,7 @@ export async function* runTutor(req: TutorRequest, signal?: AbortSignal): AsyncG
   }
 
   const inputTokens = estimateTokens(TUTOR_SYSTEM) + messages.reduce((n, m) => n + estimateTokens(m.content), 0);
-  const p = plan(models, inputTokens, budget.cap, { reasoning: 1_500, output: 1_200 });
+  const p = plan(models, inputTokens, budget.cap, { reasoning: cfgInt("DSOLVE_TUTOR_REASONING"), output: cfgInt("DSOLVE_TUTOR_OUTPUT") });
   if (!p) throw new StudyBudgetError();
   const reservation = budget.reserve(p.worstCaseUsd);
   if (!reservation) throw new StudyBudgetError();
@@ -239,7 +239,7 @@ export async function* runTutor(req: TutorRequest, signal?: AbortSignal): AsyncG
   const result = streamText({
     model: openrouter().chat(models[0], {
       models: models.length > 1 ? models : undefined,
-      reasoning: p.reasoningTokens > 0 ? { max_tokens: p.reasoningTokens } : undefined,
+      reasoning: reasoningTokens(p.reasoningTokens),
       usage: { include: true },
     }),
     maxOutputTokens: p.maxOutputTokens,
@@ -282,7 +282,10 @@ export async function* runPractice(
   // given a reasoning max_tokens of 8,400 spent 11,805 on reasoning and was
   // cut off mid-JSON. The schema already makes it show its working in
   // `steps` before the key, so heavy hidden thinking buys little here.
-  const want = { output: 600 + req.count * 1_100, reasoning: 20_000 };
+  const want = {
+    output: cfgInt("DSOLVE_PRACTICE_OUTPUT_BASE") + req.count * cfgInt("DSOLVE_PRACTICE_OUTPUT_PER_QUESTION"),
+    reasoning: cfgInt("DSOLVE_PRACTICE_REASONING"),
+  };
   const p = plan(models, inputTokens, budget.cap, want);
   if (!p) throw new StudyBudgetError();
   const reservation = budget.reserve(p.worstCaseUsd);
@@ -293,7 +296,7 @@ export async function* runPractice(
     const result = streamText({
       model: openrouter().chat(models[0], {
         models: models.length > 1 ? models : undefined,
-        reasoning: { effort: "low" },
+        reasoning: { effort: cfgEffort("DSOLVE_PRACTICE_EFFORT") },
         usage: { include: true },
       }),
       maxOutputTokens: p.maxOutputTokens,

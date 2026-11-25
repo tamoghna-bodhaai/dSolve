@@ -50,7 +50,7 @@ export function refreshAccount(): Promise<void> {
       if (res.ok) {
         const a = (await res.json()) as Account;
         setAccount(a);
-        identifyUser(a.id, a.email);
+        identifyUser(a.id);
       }
     } catch {
       /* offline: keep what we had */

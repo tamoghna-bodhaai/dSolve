@@ -12,7 +12,8 @@ import { StudyPanel } from "@/components/study/StudyPanel";
 import { StudyProvider } from "@/components/study/StudyContext";
 import { type SolutionDraft, SolutionView } from "@/components/SolutionView";
 import { type CheckResult, readEvents, type SolveMeta } from "@/lib/events";
-import { setBalance } from "@/lib/account";
+import { setBalance, useAccount } from "@/lib/account";
+import { usernameFromEmail } from "@/lib/username";
 import { clearDraft } from "@/lib/compose-draft";
 import { listSolves, type SolveRecord } from "@/lib/history";
 import type { Classification, Visual } from "@/lib/schemas";
@@ -255,7 +256,8 @@ export default function Page() {
         // A fixed offset from the top rather than vertical centring: centred,
         // the whole column shifted every time content appeared (the preview,
         // a cropped photo, the options), and taps landed on the wrong control.
-        <div className="flex flex-col pt-[4vh] sm:pt-[8vh]">
+        <div className="flex flex-col pt-[2vh] sm:pt-[5vh]">
+          <Welcome />
           <Composer onSubmit={(i) => void solve(i)} />
 
           <p className="mt-5 text-center font-sans text-sm text-ink-2">
@@ -403,5 +405,17 @@ function ReadingSkeleton() {
 function ThinkingNote() {
   return (
     <p className="eyebrow pulsing mt-6">Working through it — harder questions take longer</p>
+  );
+}
+
+/** The greeting above the composer; holds its height while the account loads. */
+function Welcome() {
+  const account = useAccount();
+  return (
+    <h1 className="mb-5 min-h-8 font-sans text-2xl font-semibold tracking-tight text-ink">
+      {account ? (
+        <span className="rise inline-block">Welcome, {usernameFromEmail(account.email)}</span>
+      ) : null}
+    </h1>
   );
 }

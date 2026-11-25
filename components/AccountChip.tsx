@@ -1,8 +1,10 @@
 "use client";
 
 import { useClerk } from "@clerk/nextjs";
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { signOut, useAccount } from "@/lib/account";
+import { usernameFromEmail } from "@/lib/username";
 
 /**
  * Balance in the header, with the account behind it. The number is the one
@@ -56,7 +58,8 @@ export function AccountChip() {
           className="rise absolute right-0 top-full z-30 mt-2 w-64 rounded-lg border border-rule bg-card p-3 shadow-lg"
         >
           <p className="eyebrow mb-1">Signed in as</p>
-          <p className="truncate font-sans text-sm text-ink">{account.email}</p>
+          <p className="truncate font-sans text-sm font-medium text-ink">{usernameFromEmail(account.email)}</p>
+          <p className="truncate font-sans text-xs text-ink-2">{account.email}</p>
 
           <div className="my-3 border-t border-rule" />
 
@@ -77,17 +80,14 @@ export function AccountChip() {
             {low ? "Running low. " : ""}More credits come from whoever set up your account.
           </p>
 
-          <button
-            type="button"
+          <Link
+            href="/account"
             role="menuitem"
-            onClick={() => {
-              setOpen(false);
-              clerk.openUserProfile();
-            }}
-            className="mt-3 w-full rounded-md border border-rule px-2.5 py-1.5 font-sans text-xs font-medium text-ink-2 hover:border-work hover:text-work"
+            onClick={() => setOpen(false)}
+            className="mt-3 block w-full rounded-md border border-rule px-2.5 py-1.5 text-center font-sans text-xs font-medium text-ink-2 hover:border-work hover:text-work"
           >
-            Manage account
-          </button>
+            Account and settings
+          </Link>
           <button
             type="button"
             role="menuitem"

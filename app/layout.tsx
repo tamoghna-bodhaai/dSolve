@@ -84,7 +84,15 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="min-h-full flex flex-col">
         {canPreviewLandingWithoutClerk()
           ? children
-          : <ClerkProvider appearance={clerkAppearance}>{children}</ClerkProvider>}
+          : (
+            <ClerkProvider
+              appearance={clerkAppearance}
+              signInFallbackRedirectUrl="/solve"
+              signUpFallbackRedirectUrl="/solve"
+            >
+              {children}
+            </ClerkProvider>
+          )}
       </body>
     </html>
   );

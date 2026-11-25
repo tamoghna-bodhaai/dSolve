@@ -3,17 +3,8 @@
 
 /* ── tokens ──────────────────────────────────────────────────────────────── */
 
-/* Light is the base palette. The dark values live once, as inert `--d-*`
-   custom properties, and are remapped onto the live names by the two blocks
-   below — so adding a token means editing one list, not three.
-
-   All three blocks are wrapped in a single explicit `@layer base`, and that is
-   load-bearing. Left unlayered, Lightning CSS hoists the two dark blocks into
-   Tailwind's `base` layer (it rewrites them for `color-scheme`) while leaving
-   the light `:root` unlayered — and an unlayered declaration beats every
-   layer no matter its specificity, so the light values won even with
-   `data-theme="dark"` set. Naming the layer here keeps all three in the same
-   one, where specificity decides and `:root[data-theme="dark"]` wins. */
+/* Keep both palettes in the same layer so the dark selector's specificity
+   wins after Lightning CSS processes color-scheme. */
 
 @layer base {
   :root {
@@ -46,29 +37,7 @@
     --d-grid: #1c2230;
   }
 
-  /* The remap. */
-
-  @media (prefers-color-scheme: dark) {
-    /* Pre-script and no-JS: follow the system unless light was pinned. */
-    :root:not([data-theme="light"]) {
-      color-scheme: dark;
-      --paper: var(--d-paper);
-      --card: var(--d-card);
-      --ink: var(--d-ink);
-      --ink-2: var(--d-ink-2);
-      --rule: var(--d-rule);
-      --rule-strong: var(--d-rule-strong);
-      --mark: var(--d-mark);
-      --mark-soft: var(--d-mark-soft);
-      --on-mark: var(--d-on-mark);
-      --work: var(--d-work);
-      --work-soft: var(--d-work-soft);
-      --grid: var(--d-grid);
-    }
-  }
-
-  /* An explicit choice wins in both directions. `lib/theme.ts` resolves
-     "system" to a concrete value before paint, so this is the normal path. */
+  /* lib/theme.ts resolves the saved System choice before paint. */
   :root[data-theme="dark"] {
     color-scheme: dark;
     --paper: var(--d-paper);

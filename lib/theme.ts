@@ -16,6 +16,7 @@ export type ThemeChoice = "system" | "light" | "dark";
 export type ResolvedTheme = "light" | "dark";
 
 export const THEME_KEY = "dsolve.theme";
+export const DEFAULT_THEME_CHOICE = "light";
 const CHOICES: ThemeChoice[] = ["system", "light", "dark"];
 
 export function isThemeChoice(v: unknown): v is ThemeChoice {
@@ -40,10 +41,10 @@ export function resolve(choice: ThemeChoice): ResolvedTheme {
 export function readChoice(): ThemeChoice {
   try {
     const raw = localStorage.getItem(THEME_KEY);
-    return isThemeChoice(raw) ? raw : "system";
+    return isThemeChoice(raw) ? raw : DEFAULT_THEME_CHOICE;
   } catch {
     // Private mode or blocked storage: no stored preference to honour.
-    return "system";
+    return DEFAULT_THEME_CHOICE;
   }
 }
 
@@ -64,8 +65,7 @@ export function applyTheme(choice: ThemeChoice) {
 
 export function setChoice(choice: ThemeChoice) {
   try {
-    if (choice === "system") localStorage.removeItem(THEME_KEY);
-    else localStorage.setItem(THEME_KEY, choice);
+    localStorage.setItem(THEME_KEY, choice);
   } catch {
     // The theme still applies for this session; it just will not persist.
   }
@@ -81,12 +81,15 @@ export const THEME_EVENT = "dsolve:theme";
  * document element before the browser paints, and anything that waits for
  * React to hydrate is a visible white flash on every page load.
  */
-export const THEME_BOOT_SCRIPT = `(function(){try{
-var c=localStorage.getItem(${JSON.stringify(THEME_KEY)});
-if(c!=="light"&&c!=="dark")c="system";
-var r=c==="system"?(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"):c;
+export const THEME_BOOT_SCRIPT = `(function(){
+var c=${JSON.stringify(DEFAULT_THEME_CHOICE)};
+try{
+var saved=localStorage.getItem(${JSON.stringify(THEME_KEY)});
+if(saved==="light"||saved==="dark"||saved==="system")c=saved;
+}catch(e){}
+var r=c==="system"?(typeof matchMedia==="function"&&matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"):c;
 var d=document.documentElement;d.dataset.theme=r;d.dataset.themeChoice=c;
-}catch(e){}})();`;
+})();`;
 
 /**
  * Resolves a CSS custom property to its current concrete value.

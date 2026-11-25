@@ -18,8 +18,8 @@ export function trackClient(event: ClientEvent, properties: Record<string, unkno
 }
 
 /** Ties this browser to the local users.id, the same id the server uses. */
-export function identifyUser(id: string, email: string) {
-  if (on() && posthog.get_distinct_id() !== id) posthog.identify(id, { email });
+export function identifyUser(id: string) {
+  if (on() && posthog.get_distinct_id() !== id) posthog.identify(id);
 }
 
 /** On sign-out, so the next person on this device starts anonymous. */

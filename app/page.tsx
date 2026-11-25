@@ -1,10 +1,12 @@
 import { auth } from "@clerk/nextjs/server";
 import type { Metadata } from "next";
 import { Inter } from "next/font/google";
-import Image from "next/image";
 import Link from "next/link";
-import { ClosingDecor, LandingPractice, SolutionSteps, WorkedExample } from "@/components/landing/WorkedExample";
+import { redirect } from "next/navigation";
+import { ClosingDecor, SolutionSteps, WorkedExample } from "@/components/landing/WorkedExample";
+import { DoubtPreview, PracticePreview } from "@/components/landing/StudyPreview";
 import styles from "@/components/landing/landing.module.css";
+import { LogoMark } from "@/components/Logo";
 import { canPreviewLandingWithoutClerk } from "@/lib/landing-preview";
 
 const inter = Inter({ subsets: ["latin"], display: "swap" });
@@ -39,14 +41,13 @@ const questions = [
 ];
 
 export default async function LandingPage() {
-  const signedIn = !canPreviewLandingWithoutClerk() && Boolean((await auth()).userId);
-  const destination = signedIn ? "/solve" : "/sign-in";
+  if (!canPreviewLandingWithoutClerk() && (await auth()).userId) redirect("/solve");
 
   return (
     <div className={`${styles.page} ${inter.className}`}>
       <header className={styles.header}>
-        <Link href="/" className={styles.brand}><span>d</span>Solve</Link>
-        <Link href={destination} className={styles.signIn}>{signedIn ? "Open dSolve" : "Sign in"}</Link>
+        <Link href="/" className={styles.brand}><LogoMark className={styles.brandMark} /><span>d</span>Solve</Link>
+        <Link href="/sign-in" className={styles.signIn}>Sign in</Link>
       </header>
 
       <main className={styles.main}>
@@ -57,22 +58,25 @@ export default async function LandingPage() {
 
         <section className={`${styles.section} ${styles.stepHelp}`} aria-labelledby="step-help-title">
           <div className={styles.helpMedia} aria-hidden="true">
-            <Image src="/landing/notebook.webp" alt="" fill sizes="(max-width: 720px) 100vw, 44vw" />
             <div className={styles.helpSample}><SolutionSteps highlight /></div>
           </div>
           <div className={styles.helpCopy}>
-            <h2 id="step-help-title">Ask about the line that lost you.</h2>
-            <details className={styles.helpDetails}>
-              <summary>Why set each factor to zero?</summary>
-              <p>A product is zero when at least one factor is zero. Set each factor to zero to find the two values of <i>x</i>.</p>
-            </details>
+            <h2 id="step-help-title">Get help with any step</h2>
+            <p>Ask dSolve to explain a step more simply, show more detail, or answer your own question about the solution.</p>
+            <DoubtPreview />
           </div>
         </section>
 
         <section className={`${styles.section} ${styles.practice}`} aria-labelledby="practice-title">
-          <h2 id="practice-title">Try the next one yourself.</h2>
-          <LandingPractice />
-          <p className={styles.tryFirst}><strong>Want to try first?</strong> Send your working for feedback before seeing the answer.</p>
+          <div className={styles.practiceCopy}>
+            <h2 id="practice-title">Practise similar questions</h2>
+            <p>Make a practice test on the same topic. Choose the difficulty, question type, and number of questions. See how you did after each answer.</p>
+            <div className={styles.tryFirst}>
+              <h3>Try it first</h3>
+              <p>Submit your working for a hint before you see the solution.</p>
+            </div>
+          </div>
+          <PracticePreview />
         </section>
 
         <section id="faq" className={`${styles.section} ${styles.faq}`} aria-labelledby="faq-title">
@@ -88,13 +92,24 @@ export default async function LandingPage() {
         <section className={styles.closing} aria-labelledby="closing-title">
           <ClosingDecor>
             <h2 id="closing-title">Bring the question you’re stuck on.</h2>
-            <Link href={destination} className={styles.primary}>{signedIn ? "Open dSolve" : "Sign in to solve"}</Link>
+            <Link href="/sign-in" className={styles.primary}>Sign in to solve</Link>
           </ClosingDecor>
         </section>
       </main>
 
       <footer className={styles.footer}>
-        <Link href="/" className={styles.brand}><span>d</span>Solve</Link>
+        <div className={styles.footerBrand}>
+          <Link href="/" className={styles.brand}><LogoMark className={styles.brandMark} /><span>d</span>Solve</Link>
+          <span className={styles.parent}>
+            by
+            <svg className={styles.parentMark} viewBox="0 0 24 24" aria-hidden="true">
+              <ellipse cx="12" cy="12" rx="10" ry="4.2" transform="rotate(30 12 12)" />
+              <ellipse cx="12" cy="12" rx="10" ry="4.2" transform="rotate(-30 12 12)" />
+              <circle cx="12" cy="12" r="2.4" />
+            </svg>
+            <strong>Bodha AI</strong>
+          </span>
+        </div>
         <nav aria-label="Footer">
           <a href="#sample">How it works</a>
           <a href="#faq">FAQ</a>

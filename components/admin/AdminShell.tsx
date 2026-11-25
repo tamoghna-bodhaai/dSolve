@@ -11,6 +11,7 @@ const NAV = [
   { href: "/admin/students", label: "Students" },
   { href: "/admin/solves", label: "Solves" },
   { href: "/admin/usage", label: "Usage" },
+  { href: "/admin/models", label: "Models" },
   { href: "/admin/settings", label: "Settings" },
   { href: "/admin/audit", label: "Audit log" },
 ];

@@ -2,6 +2,22 @@
 
 ## Shape
 
+The Railway-generated domain `https://dsolve-production.up.railway.app` serves
+the preview. Use Clerk development keys there. Clerk caps development instances
+at 100 users and requires a domain you own with DNS access for a production
+instance. PostHog's free plan includes one project. Leave analytics unset in
+other environments while using that project for the preview.
+
+Configure the dSolve service with `APP_URL` set to its public HTTPS URL and
+`DATABASE_URL` set to the Railway Postgres service reference. Copy the
+`OPENROUTER_API_KEY` from `.env.local`. Set the Clerk development key pair,
+`CLERK_WEBHOOK_SIGNING_SECRET` for `/api/webhooks/clerk`, and the PostHog project
+token in `NEXT_PUBLIC_POSTHOG_KEY` before building. The webhook subscribes to
+`user.created`, `user.updated`, and `user.deleted`.
+
+When a custom domain is available, use the following branch and environment
+layout for staging and production promotion.
+
 | Railway environment | Deploys from | Database |
 |---|---|---|
 | `staging` | `main` (auto) | its own Postgres service + volume |
@@ -61,8 +77,8 @@ Then boot the app against it and open one saved solve.
 - [ ] Railway project with `staging` and `production` environments, GitHub repo connected.
 - [ ] `railway config apply` in each environment.
 - [ ] Dashboard: draining seconds 180, restart on failure, Postgres backups on.
-- [ ] Variables per environment: `OPENROUTER_API_KEY`, `APP_URL` (+ Clerk and PostHog keys once those land).
-- [ ] Custom domain on production.
+- [ ] Service variables for OpenRouter, Railway Postgres, Clerk, and PostHog as described above.
+- [ ] Custom domain and Clerk production instance when promoting beyond the preview.
 - [ ] GitHub: branch protection on `main` and `production` requiring the **CI** workflow.
 - [ ] Uptime monitor on `https://<domain>/api/health`.
 - [ ] Spend limit set on the OpenRouter key.

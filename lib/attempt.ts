@@ -1,7 +1,7 @@
 import { NoObjectGeneratedError, Output, generateText } from "ai";
 import { z } from "zod";
 import { Budget, type CallRecord } from "./budget";
-import { cfgUsd } from "./config";
+import { cfgInt, cfgUsd, reasoningTokens } from "./config";
 import { IMAGE_TOKENS, estimateTokens } from "./models";
 import { openrouter } from "./openrouter";
 import type { ImageInput } from "./pipeline";
@@ -81,7 +81,7 @@ How to mark:
 - NEVER reveal the correct final answer or the correct value of the wrong line, in any field. If the attempt is not correct the solution stays locked, and your feedback must help them find the fix themselves: name the principle, point to the line, ask the right question.
 - If the photo is unreadable or is not an attempt at this question, say so with the matching verdict rather than guessing.`;
 
-export const graderBudgetUsd = () => cfgUsd("DSOLVE_GRADER_BUDGET_USD", 0.03);
+export const graderBudgetUsd = () => cfgUsd("DSOLVE_GRADER_BUDGET_USD");
 
 export async function runAttemptReview(args: {
   image: ImageInput;
@@ -101,7 +101,7 @@ export async function runAttemptReview(args: {
   const prompt = `${ctx}\n\nThe attached photo is the student's own working for this question. Mark it.`;
   const schemaTokens = estimateTokens(JSON.stringify(z.toJSONSchema(AttemptReviewSchema, { io: "input", unrepresentable: "any" })));
   const inputTokens = estimateTokens(GRADER_SYSTEM) + estimateTokens(prompt) + schemaTokens + IMAGE_TOKENS;
-  const p = plan(models, inputTokens, budget.cap, { output: 1_400, reasoning: 4_000 });
+  const p = plan(models, inputTokens, budget.cap, { output: cfgInt("DSOLVE_GRADER_OUTPUT"), reasoning: cfgInt("DSOLVE_GRADER_REASONING") });
   if (!p) throw new StudyBudgetError();
   const reservation = budget.reserve(p.worstCaseUsd);
   if (!reservation) throw new StudyBudgetError();
@@ -111,7 +111,7 @@ export async function runAttemptReview(args: {
     const result = await generateText({
       model: openrouter().chat(models[0], {
         models: models.length > 1 ? models : undefined,
-        reasoning: { max_tokens: p.reasoningTokens },
+        reasoning: reasoningTokens(p.reasoningTokens),
         usage: { include: true },
       }),
       maxOutputTokens: p.maxOutputTokens,
