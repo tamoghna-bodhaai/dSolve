@@ -6,7 +6,7 @@ import { redirect } from "next/navigation";
 import { ClosingDecor, SolutionSteps, WorkedExample } from "@/components/landing/WorkedExample";
 import { DoubtPreview, PracticePreview } from "@/components/landing/StudyPreview";
 import styles from "@/components/landing/landing.module.css";
-import { LogoMark } from "@/components/Logo";
+import { BodhaMark, LogoMark } from "@/components/Logo";
 import { canPreviewLandingWithoutClerk } from "@/lib/landing-preview";
 
 const inter = Inter({ subsets: ["latin"], display: "swap" });
@@ -102,11 +102,7 @@ export default async function LandingPage() {
           <Link href="/" className={styles.brand}><LogoMark className={styles.brandMark} /><span>d</span>Solve</Link>
           <span className={styles.parent}>
             by
-            <svg className={styles.parentMark} viewBox="0 0 24 24" aria-hidden="true">
-              <ellipse cx="12" cy="12" rx="10" ry="4.2" transform="rotate(30 12 12)" />
-              <ellipse cx="12" cy="12" rx="10" ry="4.2" transform="rotate(-30 12 12)" />
-              <circle cx="12" cy="12" r="2.4" />
-            </svg>
+            <BodhaMark className={styles.parentMark} />
             <strong>Bodha AI</strong>
           </span>
         </div>

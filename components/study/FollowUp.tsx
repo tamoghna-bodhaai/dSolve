@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { MathMarkdown } from "../MathMarkdown";
+import { AgentIcon } from "./AgentIcon";
 import { useStudy } from "./StudyContext";
 
 /**
@@ -102,12 +103,7 @@ export function FollowUp() {
               </li>
             ) : (
               <li key={i} className="rise flex gap-3">
-                <span
-                  aria-hidden
-                  className="mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-full border border-work/40 bg-work-soft font-mono text-[0.65rem] font-semibold text-work"
-                >
-                  d
-                </span>
+                <AgentIcon thinking={threadBusy && i === thread.length - 1} />
                 <div className="min-w-0 flex-1">
                   {m.content ? (
                     <MathMarkdown className="text-[0.95rem] text-ink">{m.content}</MathMarkdown>

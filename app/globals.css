@@ -222,7 +222,75 @@ body {
   animation: pulse-rule 1.4s ease-in-out infinite;
 }
 
+/* Indeterminate progress pinned to the top of the viewport (TopProgress). */
+.top-progress {
+  position: fixed;
+  inset: 0 0 auto 0;
+  z-index: 60;
+  height: 3px;
+  overflow: hidden;
+  background: color-mix(in oklab, var(--work) 14%, transparent);
+  pointer-events: none;
+}
+
+.top-progress__bar {
+  position: absolute;
+  inset-block: 0;
+  left: 0;
+  width: 40%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, transparent, var(--work) 30%, var(--mark) 100%);
+  animation: top-progress 1.6s cubic-bezier(0.45, 0, 0.25, 1) infinite;
+}
+
+@keyframes top-progress {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(250%);
+  }
+}
+
+/* Ask-a-doubt avatar while a reply is being thought through. */
+.agent-thinking {
+  transform-origin: 42% 40%;
+  animation: agent-breathe 1.6s ease-in-out infinite;
+}
+
+.agent-thinking .agent-spark-small {
+  transform-origin: 75% 70%;
+  animation: agent-twinkle 1.6s ease-in-out infinite;
+}
+
+@keyframes agent-breathe {
+  0%,
+  100% {
+    transform: scale(0.88) rotate(0deg);
+  }
+  50% {
+    transform: scale(1.05) rotate(12deg);
+  }
+}
+
+@keyframes agent-twinkle {
+  0%,
+  100% {
+    opacity: 0.25;
+  }
+  50% {
+    opacity: 0.9;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
+  /* No sweeping bar: a steady, softly filled track still says "busy". */
+  .top-progress__bar {
+    animation: none;
+    width: 100%;
+    opacity: 0.5;
+  }
+
   *,
   *::before,
   *::after {

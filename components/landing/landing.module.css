@@ -381,8 +381,7 @@
 .footerBrand { display: flex; flex-direction: column; gap: .35rem; }
 .parent { display: inline-flex; align-items: center; gap: .3rem; font-size: .72rem; color: var(--landing-muted); }
 .parent strong { font-weight: 600; color: var(--landing-ink); letter-spacing: -.01em; }
-.parentMark { width: .85rem; height: .85rem; fill: none; stroke: currentColor; stroke-width: 1.6; }
-.parentMark circle { fill: #f08a24; stroke: none; }
+.parentMark { width: .85rem; height: .85rem; }
 .footer nav { display: flex; gap: 1.2rem; font-size: .85rem; color: var(--landing-muted); }
 .footer nav a:hover { color: var(--landing-blue); }
 

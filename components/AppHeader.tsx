@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { BrandLockup } from "./Logo";
 import { AccountChip } from "./AccountChip";
 import { ThemeToggle } from "./ThemeToggle";
 
@@ -24,13 +25,7 @@ export function AppHeader({
 }) {
   return (
     <header className="mb-8 flex items-center justify-between gap-3">
-      <Link
-        href={homeHref}
-        className="font-sans text-xl font-semibold tracking-tight text-ink hover:opacity-80"
-      >
-        {/* The operator 'd', borrowed from d/dx — the subject's own notation. */}
-        <span className="font-mono font-normal text-work">d</span>Solve
-      </Link>
+      <BrandLockup href={homeHref} />
 
       <nav className="flex items-center gap-2">
         {action}

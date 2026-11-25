@@ -2,6 +2,7 @@
 
 import { useClerk } from "@clerk/nextjs";
 import Link from "next/link";
+import { BrandLockup } from "@/components/Logo";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 import { ThemeToggle } from "@/components/ThemeToggle";
@@ -27,9 +28,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
     <div className="mx-auto flex w-full max-w-6xl flex-1 flex-col px-4 pb-16 pt-5 sm:px-6">
       <header className="mb-6 flex flex-wrap items-center justify-between gap-3 border-b border-rule pb-3">
         <div className="flex items-center gap-3">
-          <Link href="/admin" className="font-sans text-lg font-semibold tracking-tight text-ink hover:opacity-80">
-            <span className="font-mono font-normal text-work">d</span>Solve
-          </Link>
+          <BrandLockup href="/admin" size="sm" />
           <span className="rounded-full border border-mark px-2 py-0.5 font-mono text-[0.625rem] uppercase tracking-wider text-mark">
             Admin
           </span>

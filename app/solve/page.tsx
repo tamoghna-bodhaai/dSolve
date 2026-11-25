@@ -11,6 +11,7 @@ import { SolveRow } from "@/components/SolveRow";
 import { StudyPanel } from "@/components/study/StudyPanel";
 import { StudyProvider } from "@/components/study/StudyContext";
 import { type SolutionDraft, SolutionView } from "@/components/SolutionView";
+import { TopProgress } from "@/components/TopProgress";
 import { type CheckResult, readEvents, type SolveMeta } from "@/lib/events";
 import { setBalance, useAccount } from "@/lib/account";
 import { usernameFromEmail } from "@/lib/username";
@@ -236,6 +237,7 @@ export default function Page() {
   return (
     <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col px-4 pb-10 pt-6 sm:px-6 sm:pt-10">
       <div ref={topRef} />
+      <TopProgress active={phase === "solving"} />
 
       <AppHeader
         savedLabel={total > 0 ? `Saved · ${total}` : "Saved"}
