@@ -49,7 +49,7 @@
     "eslint-config-next": "16.4.6",
     "railway": "^3.17.0",
     "tailwindcss": "4.3.3",
-    "typescript": "^5",
+    "typescript": "^7",
     "vitest": "^5.1.1"
   },
   "allowScripts": {
