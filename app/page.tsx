@@ -46,7 +46,7 @@ export default async function LandingPage() {
   return (
     <div className={`${styles.page} ${inter.className}`}>
       <header className={styles.header}>
-        <LandingBrand />
+        <Link href="/" className={styles.brand}><LogoMark className={styles.brandMark} /><span>d</span>Solve</Link>
         <Link href="/sign-in" className={styles.signIn}>Sign in</Link>
       </header>
 
@@ -98,29 +98,19 @@ export default async function LandingPage() {
       </main>
 
       <footer className={styles.footer}>
-        <LandingBrand />
+        <div className={styles.footerBrand}>
+          <Link href="/" className={styles.brand}><LogoMark className={styles.brandMark} /><span>d</span>Solve</Link>
+          <span className={styles.parent}>
+            by
+            <BodhaMark className={styles.parentMark} />
+            <strong>Bodha AI</strong>
+          </span>
+        </div>
         <nav aria-label="Footer">
           <a href="#sample">How it works</a>
           <a href="#faq">FAQ</a>
         </nav>
       </footer>
     </div>
-  );
-}
-
-/** Logo, wordmark, and the parent-company credit — same in header and footer. */
-function LandingBrand() {
-  return (
-    <Link href="/" className={styles.lockup}>
-      <LogoMark className={styles.brandMark} />
-      <span className={styles.lockupText}>
-        <span className={styles.brand}><span>d</span>Solve</span>
-        <span className={styles.parent}>
-          by
-          <BodhaMark className={styles.parentMark} />
-          <strong>Bodha AI</strong>
-        </span>
-      </span>
-    </Link>
   );
 }
