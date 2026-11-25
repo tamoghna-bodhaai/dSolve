@@ -109,7 +109,7 @@ export function SolveOptions({
             ? "You're out of credits. Ask your admin for more."
             : est
               ? `About ${est} credit${est === 1 ? "" : "s"} for ${guess} question${guess === 1 ? "" : "s"} · charged once dSolve has counted them · ${account?.credits ?? "…"} left`
-              : `${price} credit per question found · nothing is charged if it fails · ${account?.credits ?? "…"} left`}
+              : `${price} credit for each question dSolve finds — tell it which to do above · nothing is charged if it fails · ${account?.credits ?? "…"} left`}
         </p>
       </div>
     </div>

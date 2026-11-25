@@ -1,4 +1,5 @@
 import type { CallRecord } from "./budget";
+import { track } from "./analytics";
 import { db } from "./db";
 
 /**
@@ -30,6 +31,14 @@ export async function logUsage(u: UsageRow): Promise<void> {
     // Monitoring must never break the student's request.
     console.error("[usage] failed to log", err);
   }
+  // Counts and outcomes only: `error` can quote the question, so it stays out.
+  track(u.userId, `${u.kind}_${u.status}`, {
+    credits: u.credits ?? 0,
+    cost_usd: u.costUsd ?? 0,
+    ms: Math.round(u.ms ?? 0),
+    model_calls: u.calls?.length ?? 0,
+    models: [...new Set((u.calls ?? []).map((c) => c.model))],
+  });
 }
 
 export const callsCost = (calls: CallRecord[]) => calls.reduce((s, c) => s + c.cost, 0);

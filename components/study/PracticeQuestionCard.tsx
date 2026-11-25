@@ -56,6 +56,13 @@ export function PracticeQuestionCard({
   // The key is shown only once the student is right or has given up — a wrong
   // try shows which pick was wrong, not which one was right.
   const reveal = marking?.verdict === "correct" || attempt.solutionShown;
+  // The mistake behind a wrong single pick, when the writer named it. A
+  // multi-correct pick mixes options, so no single trap explains it. Sets
+  // saved before optionTraps existed simply have none.
+  const trapNote =
+    marking?.verdict === "wrong" && format === "mcq" && picked.length === 1
+      ? (full.optionTraps?.[(full.options ?? []).findIndex((_, i) => letterAt(i) === picked[0])] ?? "").trim()
+      : "";
 
   const update = (patch: Partial<Attempt>) => onChange({ ...attempt, ...patch });
 
@@ -270,7 +277,14 @@ export function PracticeQuestionCard({
               {marking.verdict === "correct" && attempt.tries > 1
                 ? `Correct on try ${attempt.tries}.`
                 : marking.verdict === "wrong" && !attempt.solutionShown
-                  ? solutionsUnlocked
+                  ? trapNote
+                    ? (
+                        <>
+                          <MathInline>{trapNote}</MathInline>{" "}
+                          {solutionsUnlocked ? "Have another go, or see the solution." : "Have another go or take a hint."}
+                        </>
+                      )
+                    : solutionsUnlocked
                     ? "Not quite. Have another go, take a hint, or see the solution."
                     : "Not quite. Have another go or take a hint — solutions unlock once you've tried every question."
                   : marking.note}

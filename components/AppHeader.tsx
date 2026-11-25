@@ -12,17 +12,20 @@ export function AppHeader({
   savedHref = "/history",
   savedLabel = "Saved",
   account = true,
+  homeHref = "/solve",
 }: {
   action?: ReactNode;
   savedHref?: string | null;
   savedLabel?: string;
   /** False on pages without a student session (sign-in, admin). */
   account?: boolean;
+  /** Where the wordmark goes: the solver inside the app, the landing page outside it. */
+  homeHref?: string;
 }) {
   return (
     <header className="mb-8 flex items-center justify-between gap-3">
       <Link
-        href="/"
+        href={homeHref}
         className="font-sans text-xl font-semibold tracking-tight text-ink hover:opacity-80"
       >
         {/* The operator 'd', borrowed from d/dx — the subject's own notation. */}

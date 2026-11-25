@@ -1,5 +1,6 @@
 "use client";
 
+import { useClerk } from "@clerk/nextjs";
 import { useEffect, useRef, useState } from "react";
 import { signOut, useAccount } from "@/lib/account";
 
@@ -10,6 +11,7 @@ import { signOut, useAccount } from "@/lib/account";
  */
 export function AccountChip() {
   const account = useAccount();
+  const clerk = useClerk();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement | null>(null);
 
@@ -64,22 +66,33 @@ export function AccountChip() {
             <dd className="text-right font-mono text-ink">{account.prices.solve}</dd>
             <dt>Check my working</dt>
             <dd className="text-right font-mono text-ink">{account.prices.attempt}</dd>
-            <dt>Practice set</dt>
+            <dt>Practice, per 5 questions</dt>
             <dd className="text-right font-mono text-ink">{account.prices.practice}</dd>
             <dt>Ask a doubt</dt>
             <dd className="text-right font-mono text-ink">{account.prices.tutor || "free"}</dd>
           </dl>
-          {low ? (
-            <p className="mt-3 rounded-md bg-mark-soft px-2 py-1.5 font-sans text-xs text-ink">
-              Running low. Ask your admin for more credits.
-            </p>
-          ) : null}
+          <p
+            className={`mt-3 rounded-md px-2 py-1.5 font-sans text-xs ${low ? "bg-mark-soft text-ink" : "text-ink-2"}`}
+          >
+            {low ? "Running low. " : ""}More credits come from whoever set up your account.
+          </p>
 
           <button
             type="button"
             role="menuitem"
-            onClick={() => void signOut()}
-            className="mt-3 w-full rounded-md border border-rule px-2.5 py-1.5 font-sans text-xs font-medium text-ink-2 hover:border-mark hover:text-mark"
+            onClick={() => {
+              setOpen(false);
+              clerk.openUserProfile();
+            }}
+            className="mt-3 w-full rounded-md border border-rule px-2.5 py-1.5 font-sans text-xs font-medium text-ink-2 hover:border-work hover:text-work"
+          >
+            Manage account
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => void signOut(clerk.signOut)}
+            className="mt-2 w-full rounded-md border border-rule px-2.5 py-1.5 font-sans text-xs font-medium text-ink-2 hover:border-mark hover:text-mark"
           >
             Sign out
           </button>

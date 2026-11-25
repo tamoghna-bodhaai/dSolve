@@ -1,9 +1,10 @@
 import { afterAll, beforeAll, expect, it } from "vitest";
-import { createStudent, listAllSolves, listAudit, listStudents, listUsage, overview, solveDetail, studentDetail } from "../admin";
+import { listAllSolves, listAudit, listStudents, listUsage, overview, solveDetail, studentDetail, updateStudent } from "../admin";
 import { insertSolve } from "../solves";
 import { logUsage } from "../usage";
 import type { Classification, Solution } from "../schemas";
 import { startTestDb } from "./helpers/pg";
+import { makeStudent } from "./helpers/students";
 
 let t: Awaited<ReturnType<typeof startTestDb>>;
 beforeAll(async () => {
@@ -12,7 +13,7 @@ beforeAll(async () => {
 afterAll(async () => t?.stop());
 
 it("every monitoring query runs and adds up", async () => {
-  const s = await createStudent({ email: "mon@x.in", credits: 10, note: "11-B" }, "head@x.in", "1.2.3.4");
+  const s = await makeStudent("mon@x.in", 10, { note: "11-B", actor: "head@x.in" });
   const id = await insertSolve({
     userId: s.id,
     source: "photo",
@@ -42,7 +43,7 @@ it("every monitoring query runs and adds up", async () => {
   expect(o.tryFirst).toMatchObject({ try_first: 1, attempted: 1, first_try_correct: 1 });
   expect(o.daily).toHaveLength(1);
 
-  expect((await listStudents("11-b"))[0]).toMatchObject({ email: "mon@x.in", solves: 1, is_locked: false });
+  expect((await listStudents("11-b"))[0]).toMatchObject({ email: "mon@x.in", solves: 1 });
   expect(await listUsage({ status: "failed" })).toHaveLength(1);
   expect(await listUsage({ email: "MON" })).toHaveLength(2);
   expect((await listAllSolves({ subject: "physics" }))[0]).toMatchObject({ id, topic: "optics", attempts: 1, email: "mon@x.in" });
@@ -52,5 +53,7 @@ it("every monitoring query runs and adds up", async () => {
   expect(d?.usage).toHaveLength(2);
   const sd = await studentDetail(s.id);
   expect(sd?.ledger[0]).toMatchObject({ delta: 10, reason: "grant:initial", actor: "head@x.in" });
-  expect((await listAudit())[0]).toMatchObject({ action: "student.create", target: "mon@x.in" });
+  expect(sd?.sessions.n).toBe(0); // not linked to Clerk: no live sessions to count
+  await updateStudent(s.id, { creditDelta: 5, reason: "top-up" }, "head@x.in", "1.2.3.4");
+  expect((await listAudit())[0]).toMatchObject({ action: "student.credits", target: "mon@x.in", actor: "head@x.in" });
 });

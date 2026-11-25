@@ -156,6 +156,7 @@ export default function SolutionPreview() {
               }
             : null
         }
+        showMeta
       />
     </main>
   );

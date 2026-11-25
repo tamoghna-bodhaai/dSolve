@@ -9,6 +9,7 @@ export const GET = handle(async (req) => {
   const s = await requireUser(req);
   const [u] = await db()<{ try_first: boolean }[]>`SELECT try_first FROM users WHERE id = ${s.userId}`;
   return json({
+    id: s.userId,
     email: s.email,
     credits: await balanceOf(s.userId),
     prices: prices(),

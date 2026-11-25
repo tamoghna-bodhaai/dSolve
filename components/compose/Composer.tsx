@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { Capture } from "@/components/Capture";
 import { setTryFirstPreference, useAccount } from "@/lib/account";
+import { trackClient } from "@/lib/analytics-client";
+import { loadDraft, saveDraft } from "@/lib/compose-draft";
 import type { PreparedImage } from "@/lib/image";
 import type { SolveInput } from "@/lib/solve-input";
 import { PhotoEditor } from "./PhotoEditor";
@@ -25,6 +27,27 @@ export function Composer({ onSubmit }: { onSubmit: (input: SolveInput) => void }
   const [instruction, setInstruction] = useState("");
   const [tryFirst, setTryFirst] = useState(false);
   const [prefLoaded, setPrefLoaded] = useState(false);
+  const [draftLoaded, setDraftLoaded] = useState(false);
+
+  // Bring back whatever was here before: a peek at /history, a reload or a
+  // failed solve should never cost the student their photo or their typing.
+  // Read after mount, since sessionStorage does not exist on the server.
+  useEffect(() => {
+    const d = loadDraft();
+    /* eslint-disable react-hooks/set-state-in-effect -- one-time restore after hydration */
+    if (d) {
+      setMode(d.mode);
+      setText(d.text);
+      setInstruction(d.instruction);
+      setImage(d.image);
+    }
+    setDraftLoaded(true);
+    /* eslint-enable react-hooks/set-state-in-effect */
+  }, []);
+
+  useEffect(() => {
+    if (draftLoaded) saveDraft({ mode, text, instruction, image });
+  }, [draftLoaded, mode, text, instruction, image]);
 
   // The student's last try-first choice is the default for the next question.
   useEffect(() => {
@@ -44,6 +67,7 @@ export function Composer({ onSubmit }: { onSubmit: (input: SolveInput) => void }
 
   const submit = () => {
     if (!ready) return;
+    trackClient("capture_started", { mode, try_first: tryFirst, has_instruction: instruction.trim().length > 0 });
     if (mode === "photo" && image) onSubmit({ kind: "photo", image, instruction, tryFirst });
     else onSubmit({ kind: "text", text, instruction, tryFirst });
   };

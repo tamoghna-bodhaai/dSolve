@@ -17,6 +17,7 @@
     "db:dev": "pglite-server --db=.data/pg --port=54329 --max-connections=10"
   },
   "dependencies": {
+    "@clerk/nextjs": "^7.10.9",
     "@openrouter/ai-sdk-provider": "^3.1.0",
     "ai": "^7.0.181",
     "dompurify": "^3.5.0",
@@ -26,12 +27,15 @@
     "mermaid": "^12.3.0",
     "next": "16.4.6",
     "postgres": "^4.1.1",
+    "posthog-js": "^1.454.5",
+    "posthog-node": "^6.0.6",
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "react-markdown": "^10.1.0",
     "rehype-katex": "^7.0.1",
     "remark-math": "^6.0.0",
     "smiles-drawer": "^2.4.2",
+    "tsx": "^4.23.15",
     "zod": "^4.6.7"
   },
   "devDependencies": {
@@ -43,12 +47,18 @@
     "@types/react-dom": "^19",
     "eslint": "^9",
     "eslint-config-next": "16.4.6",
+    "railway": "^3.17.0",
     "tailwindcss": "4.3.3",
-    "tsx": "^4.23.15",
     "typescript": "^5",
     "vitest": "^5.1.1"
   },
   "allowScripts": {
     "esbuild@0.28.2": true
+  },
+  "overrides": {
+    "katex": "$katex"
+  },
+  "engines": {
+    "node": "22.x"
   }
 }

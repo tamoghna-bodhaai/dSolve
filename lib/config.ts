@@ -38,7 +38,7 @@ export const SETTINGS: SettingDef[] = [
   def("Credits", "int", "DSOLVE_PRICE_ATTEMPT", "1", "Try-first check", "Reviewing one photo of the student's own working. Unreadable photos are refunded."),
   def("Credits", "int", "DSOLVE_PRICE_PRACTICE", "1", "Practice set", "One generated set of up to five questions."),
   def("Credits", "int", "DSOLVE_PRICE_TUTOR", "0", "Tutor reply", "One step explanation or follow-up answer. 0 makes doubts free."),
-  def("Credits", "int", "DSOLVE_DEFAULT_CREDITS", "20", "New student credits", "Pre-filled when creating a student."),
+  def("Credits", "int", "DSOLVE_DEFAULT_CREDITS", "20", "Credits granted on sign-up", "Given once, when a student first signs in."),
 
   def("Limits", "usd", "DSOLVE_BUDGET_USD", "0.05", "Spend cap per question (USD)", "Every model call for one question draws from this."),
   def("Limits", "int", "DSOLVE_MAX_QUESTIONS", "4", "Max questions per photo", "More than this and only the first N are solved."),

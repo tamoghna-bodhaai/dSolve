@@ -1,5 +1,6 @@
 "use client";
 
+import { useClerk } from "@clerk/nextjs";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
@@ -17,7 +18,7 @@ const NAV = [
 /** The admin frame: a wide page, a tab rail, and nothing from the student app's chrome. */
 export function AdminShell({ children }: { children: ReactNode }) {
   const path = usePathname();
-  if (path === "/admin/login") return <>{children}</>;
+  const { signOut } = useClerk();
 
   const active = (href: string) => (href === "/admin" ? path === "/admin" : path.startsWith(href));
 
@@ -35,12 +36,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
         <div className="flex items-center gap-2">
           <button
             type="button"
-            onClick={() => {
-              void fetch("/api/admin/auth/logout", { method: "POST" }).finally(() =>
-                // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- full reload clears admin state
-                window.location.assign("/admin/login"),
-              );
-            }}
+            onClick={() => void signOut({ redirectUrl: "/" })}
             className="rounded-md border border-rule px-2.5 py-1.5 font-sans text-xs font-medium text-ink-2 hover:border-mark hover:text-mark"
           >
             Sign out

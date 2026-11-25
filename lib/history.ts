@@ -43,6 +43,8 @@ export interface SolveRecord {
   explanations?: Record<string, string>;
   /** Practice sets generated from this question, oldest first. */
   practice?: SavedPracticeSet[];
+  /** How many practice sets exist, on list rows where `practice` itself is left out. */
+  practiceSets?: number;
   /*
    * Server-side fields. Absent on records that never left the browser.
    */

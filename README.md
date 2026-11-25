@@ -7,15 +7,15 @@ diagrams. Class 6 through JEE Advanced and NEET.
 
 ```sh
 npm install
-cp .env.local.example .env.local   # OPENROUTER_API_KEY, DATABASE_URL, DSOLVE_ADMIN_EMAIL, DSOLVE_ADMIN_CODE
+cp .env.local.example .env.local   # OPENROUTER_API_KEY, DATABASE_URL, Clerk keys
 docker compose up -d               # or: npm run db:dev  (in-process Postgres, no Docker)
 npm run db:migrate
 npm run dev
 ```
 
-Then sign in at `/admin/login` with the admin email and code from
-`.env.local`, add a student under **Students** (their 5-digit code is shown
-once), and sign in as that student at `/login`.
+Then sign up at `/sign-up` (you become a student with the sign-up credits).
+To open `/admin`, set your user's public metadata to `{"role": "admin"}` in the
+Clerk dashboard (Users → you → Metadata).
 
 Get a key at [openrouter.ai/keys](https://openrouter.ai/keys). The key is read
 server-side only and never reaches the browser.
@@ -158,17 +158,21 @@ See every renderer at **`/dev/visuals`**.
 Everything a student does is tied to an account in **Postgres** (`DATABASE_URL`,
 plain SQL through `postgres`, migrations in `db/migrations`).
 
-- **Students** sign in with an email and a **5-digit code** the admin issues.
-  Codes are scrypt-hashed and shown to the admin exactly once. Because 5 digits
-  is only 100,000 guesses, the lockout is part of the design: 5 misses locks an
-  account for 15 minutes, 20 misses from one IP blocks that IP, both counted in
-  Postgres, and every failure reads the same so emails can't be probed.
-- **The admin** signs in at `/admin/login` with `DSOLVE_ADMIN_EMAIL` +
-  `DSOLVE_ADMIN_CODE` (12+ characters; admin sign-in stays off otherwise).
-  Neither is stored in the database.
-- Sessions are random tokens in httpOnly cookies, stored hashed, revocable.
-  `proxy.ts` only redirects signed-out page loads; every API route checks the
-  session itself (`requireUser` / `requireAdmin`).
+- **Sign-in is [Clerk](https://clerk.com)**: Google or email + password, with
+  verified email required. Anyone can sign up. A student's `users` row is
+  created on their first request (or by the `/api/webhooks/clerk` webhook,
+  whichever is first) and gets `DSOLVE_DEFAULT_CREDITS` once, in the ledger as
+  `grant:signup`. Clerk owns identity; dSolve owns credits, status and history.
+- **The admin** is any Clerk user with public metadata `{"role": "admin"}`.
+  `/admin` answers a plain 404 to everyone else.
+- **Pausing** a student in the admin panel refuses them in `requireUser` (the
+  local status is authoritative) and also bans them in Clerk and ends their
+  sessions. Deleting removes the Clerk user, then the row and all their solves.
+- `proxy.ts` runs Clerk on every request and only redirects signed-out page
+  loads; every API route checks the caller itself (`requireUser` /
+  `requireAdmin` in `lib/auth.ts`).
+
+Deploying (Railway, staging → production, migrations, backups): see `DEPLOY.md`.
 
 **Credits** are a fixed price per action, set in the admin panel:
 
@@ -217,7 +221,8 @@ user id in the SQL itself.
 
 | Route | |
 |---|---|
-| `/` | capture (photo or typed), plus the four most recent solves |
+| `/` | the landing page, open to everyone (`/welcome` redirects here) |
+| `/solve` | capture (photo or typed), plus the four most recent solves |
 | `/history` | the archive: day groups, search, subject filter, delete |
 | `/s/<id>` | one saved solve, at its own URL |
 

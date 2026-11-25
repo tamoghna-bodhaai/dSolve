@@ -1,35 +1,60 @@
-import { NextResponse } from "next/server";
-import type { NextRequest } from "next/server";
+import { clerkMiddleware, createRouteMatcher } from "@clerk/nextjs/server";
+import { NextResponse, type NextFetchEvent, type NextRequest } from "next/server";
+import { canPreviewLandingWithoutClerk } from "@/lib/landing-preview";
 
 /**
- * Optimistic sign-in redirect. Pages without a session cookie go to the
- * right login page; it does NOT validate the session — every API route does
- * that against Postgres (`requireUser` / `requireAdmin`), which is the real
- * gate. This only saves a signed-out visitor from a page full of 401s.
+ * Clerk runs on every request (pages AND API routes — `auth()` only works on
+ * routes the proxy ran on), then an optimistic sign-in redirect for pages.
  *
- * API routes are left alone so they answer 401 as JSON/NDJSON instead of a
- * redirect the browser's fetch would follow into an HTML page.
+ * It is not the security gate: every API route calls `requireUser` /
+ * `requireAdmin`, which also enforce dSolve's own rules (a paused student is
+ * refused even with a valid Clerk session). This only saves a signed-out
+ * visitor from a page full of 401s.
  */
-export function proxy(request: NextRequest) {
-  const { pathname, search } = request.nextUrl;
 
-  if (pathname.startsWith("/admin")) {
-    if (pathname === "/admin/login" || request.cookies.has("ds_admin")) return NextResponse.next();
-    return redirect(request, "/admin/login", pathname + search);
+const isPublicPage = createRouteMatcher(["/", "/sign-in(.*)", "/sign-up(.*)", "/login", "/dev(.*)"]);
+
+const withClerk = clerkMiddleware(async (auth, request) => {
+  const { pathname } = request.nextUrl;
+
+  // API routes answer 401 as JSON/NDJSON themselves; a redirect would be
+  // followed by fetch into an HTML page.
+  if (pathname.startsWith("/api/")) return NextResponse.next();
+
+  // Never redirect /admin anywhere: that would reveal the panel exists. The
+  // admin layout checks the role itself and 404s everyone else.
+  if (pathname === "/admin" || pathname.startsWith("/admin/")) return NextResponse.next();
+
+  // The landing page used to live at /welcome; keep old links working.
+  if (pathname === "/welcome") {
+    const url = request.nextUrl.clone();
+    url.pathname = "/";
+    return NextResponse.redirect(url, 308);
   }
 
-  if (pathname === "/login" || request.cookies.has("ds_session")) return NextResponse.next();
-  return redirect(request, "/login", pathname + search);
-}
+  if (isPublicPage(request)) return NextResponse.next();
 
-function redirect(request: NextRequest, to: string, next: string) {
+  const { userId } = await auth();
+  if (userId) return NextResponse.next();
+
   const url = request.nextUrl.clone();
-  url.pathname = to;
-  url.search = next && next !== "/" ? `?next=${encodeURIComponent(next)}` : "";
+  url.pathname = "/sign-in";
+  url.search = `?redirect_url=${encodeURIComponent(pathname + request.nextUrl.search)}`;
   return NextResponse.redirect(url);
+});
+
+export default function proxy(request: NextRequest, event: NextFetchEvent) {
+  if (request.nextUrl.pathname === "/" && canPreviewLandingWithoutClerk()) {
+    return NextResponse.next();
+  }
+  return withClerk(request, event);
 }
 
 export const config = {
-  // Everything except API routes, Next internals, dev-only pages and static files.
-  matcher: ["/((?!api/|_next/|dev/|favicon.ico|.*\\.[a-zA-Z0-9]+$).*)"],
+  matcher: [
+    // Everything except Next internals, the PostHog relay (/ingest) and static files…
+    "/((?!_next|ingest|[^?]*\\.(?:html?|css|js(?!on)|jpe?g|webp|png|gif|svg|ttf|woff2?|ico|csv|docx?|xlsx?|zip|webmanifest)).*)",
+    // …and always API routes.
+    "/(api|trpc)(.*)",
+  ],
 };

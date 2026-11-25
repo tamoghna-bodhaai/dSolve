@@ -271,11 +271,12 @@ export async function POST(req: Request) {
           await finish("failed", { error: err instanceof Error ? err.message : String(err) });
           const message =
             err instanceof MissingApiKeyError
-              ? "The server is missing its OpenRouter API key."
+              ? "dSolve is not set up to solve right now. Nothing was charged — please tell whoever runs your account."
               : err instanceof Error && /abort/i.test(err.name)
                 ? "The request was cancelled."
                 : "Something went wrong while solving. Your credits were refunded. Please try again.";
-          write({ t: "error", message, retryable: true });
+          // Retrying cannot fix a missing key; it can fix a provider hiccup.
+          write({ t: "error", message, retryable: !(err instanceof MissingApiKeyError) });
         }
       } finally {
         slot.end();

@@ -100,7 +100,11 @@ export const POST = handle(async (req) => {
     });
     if (refused) throw new HttpError(402, err.message);
     if (err instanceof StudyBudgetError) throw new HttpError(400, err.message);
-    if (err instanceof MissingApiKeyError) throw new HttpError(503, "The server is missing its OpenRouter API key.");
+    if (err instanceof MissingApiKeyError) {
+      // A server misconfiguration: the operator needs the detail, the student does not.
+      console.error("[attempt] OPENROUTER_API_KEY is not set");
+      throw new HttpError(503, "dSolve is not set up to check working right now. Nothing was charged — please tell whoever runs your account.");
+    }
     console.error("[attempt] failed", err);
     throw new HttpError(500, "Couldn't check your working just now. You haven't been charged — try again.");
   } finally {

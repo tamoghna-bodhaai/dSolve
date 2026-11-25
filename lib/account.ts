@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useSyncExternalStore } from "react";
+import { identifyUser, resetAnalytics, trackClient } from "./analytics-client";
 import type { Prices } from "./credits";
 
 /**
@@ -12,6 +13,8 @@ import type { Prices } from "./credits";
  */
 
 export interface Account {
+  /** The local users.id; also the analytics distinct id. */
+  id: string;
   email: string;
   credits: number;
   prices: Prices;
@@ -44,7 +47,11 @@ export function refreshAccount(): Promise<void> {
         redirectToLogin();
         return;
       }
-      if (res.ok) setAccount((await res.json()) as Account);
+      if (res.ok) {
+        const a = (await res.json()) as Account;
+        setAccount(a);
+        identifyUser(a.id, a.email);
+      }
     } catch {
       /* offline: keep what we had */
     }
@@ -53,23 +60,27 @@ export function refreshAccount(): Promise<void> {
 }
 
 export function redirectToLogin() {
-  if (typeof window === "undefined" || location.pathname.startsWith("/login")) return;
+  if (typeof window === "undefined" || location.pathname.startsWith("/sign-in")) return;
   // A full load rather than router navigation: this runs outside React, and
   // the signed-out page should start with no stale client state.
   // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- deliberate full reload
-  window.location.assign(`/login?next=${encodeURIComponent(location.pathname + location.search)}`);
+  window.location.assign(`/sign-in?redirect_url=${encodeURIComponent(location.pathname + location.search)}`);
 }
 
 export async function setTryFirstPreference(tryFirst: boolean) {
   if (current) setAccount({ ...current, tryFirst });
+  trackClient("try_first_toggled", { on: tryFirst });
   await fetch("/api/auth/me", { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ tryFirst }) }).catch(() => {});
 }
 
-export async function signOut() {
-  await fetch("/api/auth/logout", { method: "POST" }).catch(() => {});
+/**
+ * Ends the Clerk session. Takes Clerk's own `signOut` (from `useClerk()`)
+ * because this module lives outside React. Clerk then navigates to `/`.
+ */
+export async function signOut(clerkSignOut: (opts: { redirectUrl: string }) => Promise<unknown>) {
   setAccount(null);
-  // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- deliberate full reload
-  window.location.assign("/login");
+  resetAnalytics();
+  await clerkSignOut({ redirectUrl: "/" });
 }
 
 const subscribe = (l: () => void) => {

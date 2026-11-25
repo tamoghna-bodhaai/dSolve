@@ -118,7 +118,7 @@ export default function SolveDetailPage({ params }: { params: Promise<{ id: stri
       <div className="grid gap-6 lg:grid-cols-[1fr_20rem]">
         <div className="min-w-0">
           {s.classification && s.solution ? (
-            <SolutionView classification={s.classification} tier={s.tier} draft={s.solution} streaming={false} meta={s.meta} />
+            <SolutionView classification={s.classification} tier={s.tier} draft={s.solution} streaming={false} meta={s.meta} showMeta />
           ) : (
             <p className="rounded-lg border border-rule bg-card p-4 font-sans text-sm text-ink-2">No solution was produced.</p>
           )}

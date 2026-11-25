@@ -263,3 +263,53 @@ body {
     scroll-behavior: auto !important;
   }
 }
+
+/* ── landing page ────────────────────────────────────────────────────────── */
+
+/* Pen strokes that write themselves. Give the path pathLength="1". */
+@keyframes pen {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.pen {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: pen var(--pen-dur, 0.9s) cubic-bezier(0.55, 0.1, 0.3, 1) var(--d, 0s) forwards;
+}
+
+/* A staggered `rise`: set --d for the delay. */
+.rise-d {
+  animation: rise 0.42s cubic-bezier(0.2, 0.7, 0.3, 1) var(--d, 0s) both;
+}
+
+/* The scanner passing over a photographed question, once. */
+@keyframes scan {
+  0% {
+    transform: translateY(-10%);
+    opacity: 0;
+  }
+  15%,
+  85% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(1100%);
+    opacity: 0;
+  }
+}
+
+.scan-line {
+  animation: scan 1.3s ease-in-out var(--d, 0s) both;
+}
+
+@keyframes caret {
+  50% {
+    opacity: 0;
+  }
+}
+
+.caret {
+  animation: caret 1s steps(1) infinite;
+}

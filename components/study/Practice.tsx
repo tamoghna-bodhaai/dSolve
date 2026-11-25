@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { trackClient } from "@/lib/analytics-client";
 import {
   type Attempt,
   DIFFICULTY_LABEL,
@@ -22,6 +23,7 @@ import {
   scoreOf,
   triedCount,
 } from "@/lib/practice";
+import { useAccount } from "@/lib/account";
 import { postStudy } from "@/lib/study-events";
 import { PracticeQuestionCard } from "./PracticeQuestionCard";
 import { useStudy } from "./StudyContext";
@@ -72,6 +74,7 @@ export function Practice() {
   const setupVisible = !generating && (showSetup || sets.length === 0);
 
   const generate = (req: PracticeRequest = request) => {
+    trackClient("practice_requested", { difficulty: req.difficulty, format: req.format, count: req.count });
     if (generating) return;
     setRequest(req);
     setError(null);
@@ -240,6 +243,9 @@ function PracticeSetup({
   onCancel?: () => void;
 }) {
   const set = (patch: Partial<PracticeRequest>) => onChange({ ...request, ...patch });
+  const account = useAccount();
+  // Mirrors /api/practice: one price per started block of five questions.
+  const cost = account ? account.prices.practice * Math.ceil(request.count / 5) : null;
   const [customCount, setCustomCount] = useState(!(PRACTICE_COUNTS as readonly number[]).includes(request.count));
   const [countDraft, setCountDraft] = useState(String(request.count));
 
@@ -394,7 +400,8 @@ function PracticeSetup({
             onClick={onGenerate}
             className="h-11 flex-1 rounded-lg bg-work px-5 font-sans text-sm font-semibold text-paper transition-opacity hover:opacity-90 sm:flex-none"
           >
-            Generate {request.count === 1 ? "a question" : `${request.count} questions`} →
+            Generate {request.count === 1 ? "a question" : `${request.count} questions`}
+            {cost !== null ? ` · ${cost ? `${cost} credit${cost === 1 ? "" : "s"}` : "free"}` : ""} →
           </button>
         </div>
       </div>
@@ -437,7 +444,7 @@ function SetHeader({
         </p>
         {score ? (
           <p className="font-mono text-[0.7rem] text-ink-2">
-            {score.done}/{score.total} attempted · {score.correct} correct
+            {score.done}/{score.total} tried · {score.correct} correct
           </p>
         ) : null}
       </div>
@@ -527,7 +534,7 @@ function SetView({
 
   return (
     <div className="flex flex-col gap-4">
-      <SetHeader request={set.request} score={score} dots={dots} />
+      <SetHeader request={set.request} score={{ ...score, done: tried }} dots={dots} />
 
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-rule bg-card px-3 py-2">
         <p className={`font-sans text-xs ${unlocked ? "text-work" : "text-ink-2"}`}>

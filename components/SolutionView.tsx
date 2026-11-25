@@ -34,6 +34,7 @@ export function SolutionView({
   streaming,
   meta,
   check: liveCheck,
+  showMeta = false,
 }: {
   classification: Classification | null;
   tier: SolveMeta["tier"];
@@ -42,6 +43,12 @@ export function SolutionView({
   meta: SolveMeta | null;
   /** The cross-check verdict while solving; afterwards it comes from `meta`. */
   check?: CheckResult | null;
+  /**
+   * The model, tier, latency and dollar cost line. For the admin inspector
+   * and dev pages only: to a student it is noise, and the cost invites the
+   * wrong question.
+   */
+  showMeta?: boolean;
 }) {
   const check = liveCheck ?? meta?.check ?? null;
   const steps = (draft.steps ?? []) as LooseStep[];
@@ -209,7 +216,7 @@ export function SolutionView({
         </section>
       ) : null}
 
-      {meta ? (
+      {meta && showMeta ? (
         <footer className="border-t border-rule pt-3 font-mono text-[0.6875rem] leading-relaxed text-ink-2">
           <span>{meta.solverModel ?? meta.classifierModel}</span>
           {meta.tier ? <span> · {meta.tier} tier</span> : null}

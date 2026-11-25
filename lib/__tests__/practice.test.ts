@@ -19,6 +19,7 @@ const base: PracticeQuestion = {
   concept: "x",
   question: "q",
   options: [],
+  optionTraps: [],
   hint: "h",
   steps: [{ title: "t", body: "b" }],
   finalAnswer: "2.5",
@@ -146,3 +147,25 @@ describe("solution lock", () => {
     expect(clampCount(NaN)).toBe(3);
   });
 });
+
+describe("optionTraps", () => {
+  const mcq: PracticeQuestion = {
+    ...base,
+    format: "mcq",
+    options: ["1", "2", "3", "4"],
+    correctOptions: ["B"],
+    optionTraps: ["Dropped the factor of 2.", "This is the right one, leaked.", "Used sin for cos."],
+    numericAnswer: null,
+  };
+
+  it("never keeps a trap note on a correct option, and pads to one per option", () => {
+    const n = normalizePracticeQuestion(mcq);
+    expect(n.optionTraps).toEqual(["Dropped the factor of 2.", "", "Used sin for cos.", ""]);
+  });
+
+  it("tolerates a set saved before optionTraps existed", () => {
+    const legacy = { ...mcq, optionTraps: undefined } as unknown as PracticeQuestion;
+    expect(normalizePracticeQuestion(legacy).optionTraps).toEqual(["", "", "", ""]);
+  });
+});
+
