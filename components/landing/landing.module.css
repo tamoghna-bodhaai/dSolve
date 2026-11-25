@@ -48,8 +48,9 @@
 }
 
 .brand span { color: var(--landing-blue); }
-.brand { display: inline-flex; align-items: center; }
-.brandMark { width: 1.6rem; height: 1.6rem; margin-right: .5rem; flex: none; }
+.lockup { display: inline-flex; align-items: center; gap: .55rem; }
+.lockupText { display: flex; flex-direction: column; gap: .3rem; }
+.brandMark { width: 2rem; height: 2rem; flex: none; }
 
 .signIn,
 .primary {
@@ -378,8 +379,7 @@
 @keyframes pencil-drift { from { transform: translateY(20px) rotate(28deg); } to { transform: rotate(22deg); } }
 
 .footer { border-top: 1px solid var(--landing-rule); min-height: 4.5rem; }
-.footerBrand { display: flex; flex-direction: column; gap: .35rem; }
-.parent { display: inline-flex; align-items: center; gap: .3rem; font-size: .72rem; color: var(--landing-muted); }
+.parent { display: inline-flex; align-items: center; gap: .3rem; font-size: .68rem; line-height: 1; color: var(--landing-muted); }
 .parent strong { font-weight: 600; color: var(--landing-ink); letter-spacing: -.01em; }
 .parentMark { width: .85rem; height: .85rem; }
 .footer nav { display: flex; gap: 1.2rem; font-size: .85rem; color: var(--landing-muted); }
@@ -415,3 +415,11 @@
 @media (prefers-reduced-motion: reduce) {
   .signIn, .primary { transition: none; }
 }
+
+/* Smooth in-page jumps (How it works, FAQ) and no visible scrollbar — landing
+   only. Reduced-motion users still get an instant jump via globals.css. */
+:global(html):has(.page) {
+  scroll-behavior: smooth;
+  scrollbar-width: none;
+}
+:global(html):has(.page)::-webkit-scrollbar { display: none; }

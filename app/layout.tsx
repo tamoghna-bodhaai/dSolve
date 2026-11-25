@@ -71,6 +71,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="en"
+      // Keep route changes instant even where a page sets smooth scrolling.
+      data-scroll-behavior="smooth"
       className={`${sans.variable} ${serif.variable} ${mono.variable} h-full antialiased`}
       // The boot script below writes `data-theme` before React hydrates, so
       // the server markup and the live DOM necessarily differ here.
