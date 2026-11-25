@@ -39,6 +39,8 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run lint
+      - name: Generate Next.js route types
+        run: npx next typegen
       - run: npm run typecheck
       - run: npm test
       - name: Migrate an empty Postgres 17

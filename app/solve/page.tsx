@@ -1,5 +1,7 @@
 "use client";
 
+import { useUser } from "@clerk/nextjs";
+
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AnswerBar } from "@/components/AnswerBar";
@@ -14,7 +16,7 @@ import { type SolutionDraft, SolutionView } from "@/components/SolutionView";
 import { TopProgress } from "@/components/TopProgress";
 import { type CheckResult, readEvents, type SolveMeta } from "@/lib/events";
 import { setBalance, useAccount } from "@/lib/account";
-import { usernameFromEmail } from "@/lib/username";
+import { displayName } from "@/lib/username";
 import { clearDraft } from "@/lib/compose-draft";
 import { listSolves, type SolveRecord } from "@/lib/history";
 import type { Classification, Visual } from "@/lib/schemas";
@@ -413,10 +415,11 @@ function ThinkingNote() {
 /** The greeting above the composer; holds its height while the account loads. */
 function Welcome() {
   const account = useAccount();
+  const { user } = useUser();
   return (
     <h1 className="mb-5 min-h-8 font-sans text-2xl font-semibold tracking-tight text-ink">
       {account ? (
-        <span className="rise inline-block">Welcome, {usernameFromEmail(account.email)}</span>
+        <span className="rise inline-block">Welcome, {displayName(account.email, user?.unsafeMetadata.displayName)}</span>
       ) : null}
     </h1>
   );

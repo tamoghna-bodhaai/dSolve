@@ -19,3 +19,8 @@ export function usernameFromEmail(email: string | null | undefined): string {
 
 /** The first word of the username, for a short greeting. */
 export const firstNameFromEmail = (email: string | null | undefined) => usernameFromEmail(email).split(" ")[0];
+
+/** Prefer the student's chosen display name, falling back to their email. */
+export function displayName(email: string | null | undefined, chosen: unknown): string {
+  return typeof chosen === "string" && chosen.trim() ? chosen.trim() : usernameFromEmail(email);
+}

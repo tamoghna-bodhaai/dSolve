@@ -37,7 +37,12 @@ export function AppHeader({
             {savedLabel}
           </Link>
         ) : null}
-        {account ? <AccountChip /> : null}
+        {account ? (
+          <>
+            <Link href="/account" className="rounded-md border border-rule px-2.5 py-1.5 font-sans text-sm font-medium text-ink-2 hover:border-work hover:text-work" aria-label="Account settings"><span className="sm:hidden" aria-hidden>⚙</span><span className="hidden sm:inline">Settings</span></Link>
+            <AccountChip />
+          </>
+        ) : null}
         <ThemeToggle />
       </nav>
     </header>

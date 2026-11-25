@@ -1,10 +1,10 @@
 "use client";
 
-import { useClerk } from "@clerk/nextjs";
+import { useClerk, useUser } from "@clerk/nextjs";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { signOut, useAccount } from "@/lib/account";
-import { usernameFromEmail } from "@/lib/username";
+import { displayName } from "@/lib/username";
 
 /**
  * Balance in the header, with the account behind it. The number is the one
@@ -14,6 +14,7 @@ import { usernameFromEmail } from "@/lib/username";
 export function AccountChip() {
   const account = useAccount();
   const clerk = useClerk();
+  const { user } = useUser();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement | null>(null);
 
@@ -58,7 +59,7 @@ export function AccountChip() {
           className="rise absolute right-0 top-full z-30 mt-2 w-64 rounded-lg border border-rule bg-card p-3 shadow-lg"
         >
           <p className="eyebrow mb-1">Signed in as</p>
-          <p className="truncate font-sans text-sm font-medium text-ink">{usernameFromEmail(account.email)}</p>
+          <p className="truncate font-sans text-sm font-medium text-ink">{displayName(account.email, user?.unsafeMetadata.displayName)}</p>
           <p className="truncate font-sans text-xs text-ink-2">{account.email}</p>
 
           <div className="my-3 border-t border-rule" />

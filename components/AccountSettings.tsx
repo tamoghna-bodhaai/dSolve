@@ -1,12 +1,12 @@
 "use client";
 
-import { useClerk } from "@clerk/nextjs";
+import { useClerk, useUser } from "@clerk/nextjs";
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { useState, type FormEvent, type ReactNode } from "react";
 import { setTryFirstPreference, signOut, useAccount } from "@/lib/account";
 import type { ThemeChoice } from "@/lib/theme";
 import { useThemeChoice } from "@/lib/use-theme";
-import { usernameFromEmail } from "@/lib/username";
+import { displayName } from "@/lib/username";
 
 const THEMES: { value: ThemeChoice; label: string }[] = [
   { value: "light", label: "Light" },
@@ -23,6 +23,7 @@ const THEMES: { value: ThemeChoice; label: string }[] = [
 export function AccountSettings() {
   const account = useAccount();
   const clerk = useClerk();
+  const { user } = useUser();
   const [theme, setTheme] = useThemeChoice();
 
   if (!account) {
@@ -35,7 +36,7 @@ export function AccountSettings() {
     );
   }
 
-  const name = usernameFromEmail(account.email);
+  const name = displayName(account.email, user?.unsafeMetadata.displayName);
   const low = account.credits <= Math.max(1, account.prices.solve * 2);
 
   return (
@@ -53,6 +54,10 @@ export function AccountSettings() {
           <p className="truncate font-sans text-sm text-ink-2">{account.email}</p>
         </div>
       </section>
+
+      <Card title="Profile">
+        {user ? <NameForm key={user.id} name={name} user={user} /> : <p className="font-sans text-sm text-ink-2">Loading profile…</p>}
+      </Card>
 
       {/* Credits */}
       <Card title="Credits">
@@ -151,6 +156,46 @@ export function AccountSettings() {
         </Row>
       </Card>
     </div>
+  );
+}
+
+function NameForm({ name, user }: { name: string; user: ReturnType<typeof useUser>["user"] }) {
+  const [value, setValue] = useState(name);
+  const [saving, setSaving] = useState(false);
+  const [message, setMessage] = useState("");
+
+  async function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const next = value.trim();
+    if (!next || !user) return;
+    setSaving(true);
+    setMessage("");
+    try {
+      await user.updateMetadata({ unsafeMetadata: { displayName: next } });
+      setMessage("Name saved.");
+    } catch {
+      setMessage("Could not save your name. Please try again.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <form onSubmit={save} className="flex flex-col gap-3">
+      <div>
+        <label htmlFor="display-name" className="font-sans text-sm font-medium text-ink">Display name</label>
+        <p className="mt-0.5 font-sans text-xs text-ink-2">This is how your name appears in dSolve.</p>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <input id="display-name" value={value} onChange={(event) => { setValue(event.target.value); setMessage(""); }} required maxLength={80}
+          className="min-w-0 flex-1 rounded-md border border-rule bg-paper px-3 py-2 font-sans text-sm text-ink outline-none focus:border-work" />
+        <button type="submit" disabled={saving || !user || !value.trim() || value.trim() === name}
+          className="rounded-md bg-ink px-4 py-2 font-sans text-sm font-medium text-paper disabled:opacity-50">
+          {saving ? "Saving…" : "Save name"}
+        </button>
+      </div>
+      <p role="status" className="font-sans text-xs text-ink-2">{message}</p>
+    </form>
   );
 }
 
