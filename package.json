@@ -17,20 +17,20 @@
     "db:dev": "pglite-server --db=.data/pg --port=54329 --max-connections=10"
   },
   "dependencies": {
-    "@clerk/nextjs": "^7.10.9",
+    "@clerk/nextjs": "^7.10.10",
     "@openrouter/ai-sdk-provider": "^3.1.0",
-    "ai": "^7.0.181",
+    "ai": "^7.0.184",
     "dompurify": "^3.5.0",
     "function-plot": "^1.26.0",
     "jsxgraph": "^1.14.3",
     "katex": "^0.19.1",
-    "mermaid": "^12.3.0",
+    "mermaid": "^12.4.0",
     "next": "16.4.6",
     "postgres": "^4.1.1",
-    "posthog-js": "^1.454.5",
-    "posthog-node": "^6.0.6",
-    "react": "19.3.0",
-    "react-dom": "19.3.0",
+    "posthog-js": "^1.455.4",
+    "posthog-node": "^6.2.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
     "react-markdown": "^10.1.0",
     "rehype-katex": "^7.0.1",
     "remark-math": "^6.0.0",
@@ -39,18 +39,18 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@electric-sql/pglite": "^0.6.0",
-    "@electric-sql/pglite-socket": "^0.3.0",
-    "@tailwindcss/turbopack": "4.3.3",
+    "@electric-sql/pglite": "^0.6.1",
+    "@electric-sql/pglite-socket": "^0.3.1",
+    "@tailwindcss/turbopack": "4.3.5",
     "@types/node": "^24.19.2",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^9",
     "eslint-config-next": "16.4.6",
-    "railway": "^3.17.0",
-    "tailwindcss": "4.3.3",
+    "railway": "^3.19.1",
+    "tailwindcss": "4.3.5",
     "typescript": "^5",
-    "vitest": "^5.1.1"
+    "vitest": "^5.1.2"
   },
   "allowScripts": {
     "esbuild@0.28.2": true
