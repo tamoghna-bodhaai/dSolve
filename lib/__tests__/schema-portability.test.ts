@@ -11,6 +11,7 @@ import {
   diagramSchema,
 } from "../schemas";
 import { AttemptReviewSchema } from "../attempt";
+import { LivePageSchema, LiveVerdictSchema } from "../live";
 import { PracticeSetSchema } from "../practice";
 
 /**
@@ -46,6 +47,8 @@ const SENT_TO_MODELS: [string, z.ZodType][] = [
   ["SolverOutputWithDiagrams", SolverOutputWithDiagramsSchema as z.ZodType],
   ["Check", CheckSchema as z.ZodType],
   ["AttemptReview", AttemptReviewSchema as z.ZodType],
+  ["LivePage", LivePageSchema as z.ZodType],
+  ["LiveVerdict", LiveVerdictSchema as z.ZodType],
   ["PracticeSet", PracticeSetSchema as z.ZodType],
   ...VISUAL_TYPES.map((t): [string, z.ZodType] => [`Diagram(${t})`, diagramSchema(t) as z.ZodType]),
 ];

@@ -1,8 +1,6 @@
 "use client";
 
-import { useClerk } from "@clerk/nextjs";
 import Link from "next/link";
-import { BrandLockup } from "@/components/Logo";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 import { ThemeToggle } from "@/components/ThemeToggle";
@@ -12,7 +10,6 @@ const NAV = [
   { href: "/admin/students", label: "Students" },
   { href: "/admin/solves", label: "Solves" },
   { href: "/admin/usage", label: "Usage" },
-  { href: "/admin/models", label: "Models" },
   { href: "/admin/settings", label: "Settings" },
   { href: "/admin/audit", label: "Audit log" },
 ];
@@ -20,7 +17,7 @@ const NAV = [
 /** The admin frame: a wide page, a tab rail, and nothing from the student app's chrome. */
 export function AdminShell({ children }: { children: ReactNode }) {
   const path = usePathname();
-  const { signOut } = useClerk();
+  if (path === "/admin/login") return <>{children}</>;
 
   const active = (href: string) => (href === "/admin" ? path === "/admin" : path.startsWith(href));
 
@@ -28,7 +25,9 @@ export function AdminShell({ children }: { children: ReactNode }) {
     <div className="mx-auto flex w-full max-w-6xl flex-1 flex-col px-4 pb-16 pt-5 sm:px-6">
       <header className="mb-6 flex flex-wrap items-center justify-between gap-3 border-b border-rule pb-3">
         <div className="flex items-center gap-3">
-          <BrandLockup href="/admin" size="sm" />
+          <Link href="/admin" className="font-sans text-lg font-semibold tracking-tight text-ink hover:opacity-80">
+            <span className="font-mono font-normal text-work">d</span>Solve
+          </Link>
           <span className="rounded-full border border-mark px-2 py-0.5 font-mono text-[0.625rem] uppercase tracking-wider text-mark">
             Admin
           </span>
@@ -36,7 +35,12 @@ export function AdminShell({ children }: { children: ReactNode }) {
         <div className="flex items-center gap-2">
           <button
             type="button"
-            onClick={() => void signOut({ redirectUrl: "/" })}
+            onClick={() => {
+              void fetch("/api/admin/auth/logout", { method: "POST" }).finally(() =>
+                // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- full reload clears admin state
+                window.location.assign("/admin/login"),
+              );
+            }}
             className="rounded-md border border-rule px-2.5 py-1.5 font-sans text-xs font-medium text-ink-2 hover:border-mark hover:text-mark"
           >
             Sign out

@@ -8,7 +8,7 @@
  * keeps us comfortably under the route's 5MB ceiling.
  */
 
-const MAX_EDGE = 1600;
+export const MAX_EDGE = 1600;
 const QUALITY = 0.82;
 const ACCEPTED = ["image/jpeg", "image/png", "image/webp", "image/heic", "image/heif", "image/gif"];
 

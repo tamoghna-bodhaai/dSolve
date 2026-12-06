@@ -25,6 +25,7 @@ export function SolveOptions({
   disabled,
   busy,
   submitLabel = "Solve this",
+  live = false,
 }: {
   instruction: string;
   onInstruction: (v: string) => void;
@@ -34,12 +35,14 @@ export function SolveOptions({
   disabled?: boolean;
   busy?: boolean;
   submitLabel?: string;
+  live?: boolean;
 }) {
   const account = useAccount();
   const price = account?.prices.solve ?? 1;
   const guess = guessSelectedCount(instruction);
   const est = guess ? Math.min(guess, account?.maxQuestions ?? 4) * price : null;
-  const short = account ? account.credits < price : false;
+  const livePrice = live ? (account?.prices.live ?? 2) : 0;
+  const short = account ? account.credits < price + livePrice : false;
 
   return (
     <div className="flex flex-col gap-4">
@@ -74,7 +77,7 @@ export function SolveOptions({
         </div>
       </div>
 
-      <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-rule bg-card p-3 has-[:checked]:border-work has-[:checked]:bg-work-soft">
+      {live ? null : <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-rule bg-card p-3 has-[:checked]:border-work has-[:checked]:bg-work-soft">
         <span className="relative mt-0.5 inline-flex h-5 w-9 shrink-0 items-center">
           <input
             type="checkbox"
@@ -93,7 +96,7 @@ export function SolveOptions({
             wrong{account ? ` (${account.prices.attempt} credit per check)` : ""}.
           </span>
         </span>
-      </label>
+      </label>}
 
       <div className="flex flex-col gap-2">
         <button
@@ -102,14 +105,18 @@ export function SolveOptions({
           disabled={disabled || busy || short}
           className="w-full rounded-lg bg-ink px-4 py-3.5 font-sans text-base font-medium text-paper transition-opacity hover:opacity-90 disabled:opacity-40"
         >
-          {busy ? "Starting…" : tryFirst ? "Lock it in & start" : submitLabel}
+          {busy ? "Starting…" : live ? "Start live session" : tryFirst ? "Lock it in & start" : submitLabel}
         </button>
         <p className={`text-center font-sans text-xs ${short ? "text-mark" : "text-ink-2"}`}>
           {short
-            ? "You're out of credits. Ask your admin for more."
+            ? live
+              ? `A live session needs ${price + livePrice} credits. Ask your admin for more.`
+              : "You're out of credits. Ask your admin for more."
+            : live
+              ? `${price} credit per question, then ${livePrice} for the live session · ${account?.credits ?? "…"} left`
             : est
               ? `About ${est} credit${est === 1 ? "" : "s"} for ${guess} question${guess === 1 ? "" : "s"} · charged once dSolve has counted them · ${account?.credits ?? "…"} left`
-              : `${price} credit for each question dSolve finds — tell it which to do above · nothing is charged if it fails · ${account?.credits ?? "…"} left`}
+              : `${price} credit per question found · nothing is charged if it fails · ${account?.credits ?? "…"} left`}
         </p>
       </div>
     </div>

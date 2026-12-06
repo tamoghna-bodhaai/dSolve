@@ -62,6 +62,7 @@ export default function UsagePage() {
           <option value="tutor">Doubts</option>
           <option value="practice">Practice</option>
           <option value="attempt">Try-first checks</option>
+          <option value="live">Live tutor</option>
         </select>
         <select value={status} onChange={(e) => setStatus(e.target.value)} aria-label="Status" className={inputCls}>
           <option value="">Any status</option>

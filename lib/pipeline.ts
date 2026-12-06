@@ -3,7 +3,6 @@ import { z } from "zod";
 import { Budget, type CallRecord, type CallRole, type Reservation, maxBilledQuestions } from "./budget";
 import type { CheckResult, PartialSolution, SolveEvent, SolveMeta } from "./events";
 import { IMAGE_TOKENS, costOf, estimateTokens, worstCaseCost } from "./models";
-import { cfgEffort, cfgInt, cfgRatio, reasoningTokens } from "./config";
 import { openrouter } from "./openrouter";
 import {
   CHECKER_SYSTEM,
@@ -192,6 +191,8 @@ function schemaTokens(schema: z.ZodType): number {
 /* Agent 1 — intake                                                           */
 /* -------------------------------------------------------------------------- */
 
+/** Bounds the intake call; a transcription plus tags is well under this. */
+const INTAKE_MAX_OUTPUT = 4_000;
 
 export async function classify(
   input: ImageInput | { text: string },
@@ -203,11 +204,10 @@ export async function classify(
 
   const result = await generateText({
     model: openrouter().chat(model, {
-      reasoning: { effort: cfgEffort("DSOLVE_INTAKE_EFFORT") },
+      reasoning: { effort: "low" },
       usage: { include: true },
     }),
-    // Bounds the intake call; a transcription plus tags is well under this.
-    maxOutputTokens: cfgInt("DSOLVE_INTAKE_MAX_OUTPUT"),
+    maxOutputTokens: INTAKE_MAX_OUTPUT,
     output: Output.object({ schema: ClassificationSchema }),
     system: CLASSIFIER_SYSTEM + INTAKE_INPUT_RULES,
     abortSignal: signal,
@@ -238,16 +238,14 @@ export async function classify(
 /* Agent 3 — diagrams                                                         */
 /* -------------------------------------------------------------------------- */
 
-/** Per question. Admin-tunable (see `lib/config.ts`). */
-export const maxDiagrams = () => cfgInt("DSOLVE_MAX_DIAGRAMS");
+export const MAX_DIAGRAMS = 3;
 /** Fewer on the hard tier, so the solver keeps more of the budget. */
-export const maxDiagramsHard = () => cfgInt("DSOLVE_MAX_DIAGRAMS_HARD");
+export const MAX_DIAGRAMS_HARD = 2;
 
 // Successful diagrams measured 350–770 output tokens; one hit 2,000 and was
-// truncated, so the default leaves generous headroom. Only the reservation
-// grows, not spend.
-const diagramMaxOutput = () => cfgInt("DSOLVE_DIAGRAM_MAX_OUTPUT");
-const diagramReasoning = () => cfgInt("DSOLVE_DIAGRAM_REASONING");
+// truncated, so leave generous headroom. Only the reservation grows, not spend.
+const DIAGRAM_MAX_OUTPUT = 3_000;
+const DIAGRAM_REASONING = 600;
 
 /**
  * Worst-case cost of one diagram call, for planning the solver's allowance
@@ -256,7 +254,7 @@ const diagramReasoning = () => cfgInt("DSOLVE_DIAGRAM_REASONING");
 export function diagramReserveUsd(): number {
   const input =
     estimateTokens(DIAGRAM_SYSTEM) + 1_500 /* schema + question + step */ + IMAGE_TOKENS;
-  return worstCaseCost(diagramModels(), input, diagramMaxOutput());
+  return worstCaseCost(diagramModels(), input, DIAGRAM_MAX_OUTPUT);
 }
 
 async function drawDiagram(args: {
@@ -276,11 +274,11 @@ async function drawDiagram(args: {
     const schema = diagramSchema(request.type);
     const result = await generateText({
       model: openrouter().chat(models[0], {
-        models: models.length > 1 ? models : undefined,
-        reasoning: reasoningTokens(diagramReasoning()),
+        models,
+        reasoning: { max_tokens: DIAGRAM_REASONING },
         usage: { include: true },
       }),
-      maxOutputTokens: diagramMaxOutput(),
+      maxOutputTokens: DIAGRAM_MAX_OUTPUT,
       output: Output.object({ schema }),
       system: DIAGRAM_SYSTEM,
       abortSignal: signal,
@@ -463,12 +461,11 @@ function solverPrompt(c: Classification, maxDiagrams: number, extras: PromptExtr
 }
 
 /** Per question; a photo of several questions gets more, up to a ceiling. */
+const MAX_DIAGRAMS_PER_PHOTO = 6;
+
 const maxDiagramsFor = (c: Classification, route: Route) =>
   c.needsVisual
-    ? Math.min(
-        (route.tier === "hard" ? maxDiagramsHard() : maxDiagrams()) * c.questionCount,
-        cfgInt("DSOLVE_MAX_DIAGRAMS_PER_PHOTO"),
-      )
+    ? Math.min((route.tier === "hard" ? MAX_DIAGRAMS_HARD : MAX_DIAGRAMS) * c.questionCount, MAX_DIAGRAMS_PER_PHOTO)
     : 0;
 
 /** The plan `runSolver` would make for these candidates, or null if unaffordable. */
@@ -535,7 +532,7 @@ async function runSolver(args: {
       const result = streamText({
         model: openrouter().chat(candidates[0], {
           models: candidates.length > 1 ? candidates : undefined,
-          reasoning: reasoningTokens(plan.reasoningTokens),
+          reasoning: { max_tokens: plan.reasoningTokens },
           usage: { include: true },
         }),
         maxOutputTokens: plan.maxOutputTokens,
@@ -598,13 +595,14 @@ async function runSolver(args: {
 /* Agent 4 — checker                                                          */
 /* -------------------------------------------------------------------------- */
 
-const checkMaxOutput = () => cfgInt("DSOLVE_CHECK_MAX_OUTPUT");
+const CHECK_MAX_OUTPUT = 4_000;
+const CHECK_REASONING = 3_000;
 /** Below this the checker's disagreement is not trusted enough to act on. */
-export const checkMinConfidence = () => cfgRatio("DSOLVE_CHECK_MIN_CONFIDENCE");
+export const CHECK_MIN_CONFIDENCE = 0.6;
 
 export function checkReserveUsd(): number {
   const input = estimateTokens(CHECKER_SYSTEM) + schemaTokens(CheckSchema) + 1_000;
-  return worstCaseCost([checkerModel()], input, checkMaxOutput());
+  return worstCaseCost([checkerModel()], input, CHECK_MAX_OUTPUT);
 }
 
 async function crossCheck(args: {
@@ -622,11 +620,10 @@ async function crossCheck(args: {
   try {
     const result = await generateText({
       model: openrouter().chat(model, {
-        // Reasoning counts towards max_tokens, so keep it below the ceiling.
-        reasoning: reasoningTokens(Math.min(cfgInt("DSOLVE_CHECK_REASONING"), Math.max(0, checkMaxOutput() - 500))),
+        reasoning: { max_tokens: CHECK_REASONING },
         usage: { include: true },
       }),
-      maxOutputTokens: checkMaxOutput(),
+      maxOutputTokens: CHECK_MAX_OUTPUT,
       output: Output.object({ schema: CheckSchema }),
       system: CHECKER_SYSTEM,
       abortSignal: signal,
@@ -814,7 +811,7 @@ export async function runSolve(args: {
       check = { status: "skipped", note: "The cross-check could not run." };
     } else if (verdict.agrees) {
       check = { status: "agreed", note: "A second model reached the same answer independently." };
-    } else if (verdict.confidence < checkMinConfidence()) {
+    } else if (verdict.confidence < CHECK_MIN_CONFIDENCE) {
       check = {
         status: "skipped",
         note: `A second model was unsure (confidence ${verdict.confidence.toFixed(2)}), so its different answer was not acted on.`,

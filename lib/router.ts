@@ -1,5 +1,5 @@
 import { affordableOutputTokens, honorsOutputCap, IMAGE_TOKENS, worstCaseCost } from "./models";
-import { cfg, cfgInt, cfgModels, cfgUsd } from "./config";
+import { cfg } from "./config";
 import type { Classification } from "./schemas";
 
 /**
@@ -13,10 +13,8 @@ import type { Classification } from "./schemas";
  * `lib/pipeline.ts`). Hard questions skip the check, because no budget would
  * be left to act on it.
  *
- * Every model id, fallback list, reasoning ceiling and spend target is a
- * setting (`lib/config.ts`): editable in the admin panel, overridable by env
- * var. `scripts/check-models.ts` verifies the ids upstream. Prices live in the
- * model catalogue (`lib/models.ts`).
+ * Every model id is overridable by env var, and `scripts/check-models.ts`
+ * verifies them upstream. Prices live in `lib/models.ts`.
  */
 
 export type Tier = "fast" | "standard" | "hard";
@@ -33,23 +31,23 @@ export interface TierConfig {
 }
 
 /** Admin override, then env, then the default (see `lib/config.ts`). */
-const env = (key: string) => cfg(key);
-
-/** A primary model plus its fallback list, without duplicates. */
-const chain = (primaryKey: string, fallbackKey: string) => [...new Set([env(primaryKey), ...cfgModels(fallbackKey)])];
+const env = (key: string, fallback: string) => cfg(key, fallback);
 
 /** Vision model for pass 1. Cheap, and only ever asked to transcribe and tag. */
-export const classifierModel = () => env("DSOLVE_MODEL_CLASSIFIER");
+export const classifierModel = () => env("DSOLVE_MODEL_CLASSIFIER", "google/gemini-3.1-flash-lite");
 
 /**
  * Re-derives the answer from the transcript to catch a wrong cheap solve.
  * A different model family from the cheap solver, so the two are less likely
  * to make the same mistake.
  */
-export const checkerModel = () => env("DSOLVE_MODEL_CHECKER");
+export const checkerModel = () => env("DSOLVE_MODEL_CHECKER", "google/gemini-3.1-flash-lite");
 
 /** Draws one diagram from a brief. Fills a small schema; needs no deep reasoning. */
-export const diagramModels = () => chain("DSOLVE_MODEL_DIAGRAM", "DSOLVE_MODEL_DIAGRAM_FALLBACK");
+export const diagramModels = () => [
+  env("DSOLVE_MODEL_DIAGRAM", "google/gemini-3.1-flash-lite"),
+  env("DSOLVE_MODEL_DIAGRAM_FALLBACK", "z-ai/glm-5.3-flashx"),
+];
 
 export const tiers = (): Record<Tier, TierConfig> => ({
   // gemini-3.8-flash across every tier: it handles JEE Advanced, and is ~3x
@@ -58,26 +56,26 @@ export const tiers = (): Record<Tier, TierConfig> => ({
   // (glm-5.3-flash did not), and cheaper than gemini, which matters because
   // every candidate is planned at the chain's most expensive price.
   fast: {
-    primary: env("DSOLVE_MODEL_FAST"),
-    fallbacks: cfgModels("DSOLVE_MODEL_FAST_FALLBACK").filter((m) => m !== env("DSOLVE_MODEL_FAST")),
-    reasoningTokens: cfgInt("DSOLVE_FAST_REASONING"),
+    primary: env("DSOLVE_MODEL_FAST", "google/gemini-3.8-flash"),
+    fallbacks: [env("DSOLVE_MODEL_FAST_FALLBACK", "z-ai/glm-5.3-flashx")],
+    reasoningTokens: 2_000,
     // Worst-case ceiling for the reservation; actual spend settles lower.
-    targetUsd: cfgUsd("DSOLVE_FAST_TARGET_USD"),
+    targetUsd: 0.02,
   },
   standard: {
-    primary: env("DSOLVE_MODEL_STANDARD"),
-    fallbacks: cfgModels("DSOLVE_MODEL_STANDARD_FALLBACK").filter((m) => m !== env("DSOLVE_MODEL_STANDARD")),
-    reasoningTokens: cfgInt("DSOLVE_STANDARD_REASONING"),
-    targetUsd: cfgUsd("DSOLVE_STANDARD_TARGET_USD"),
+    primary: env("DSOLVE_MODEL_STANDARD", "google/gemini-3.8-flash"),
+    fallbacks: [env("DSOLVE_MODEL_STANDARD_FALLBACK", "z-ai/glm-5.3-flashx")],
+    reasoningTokens: 8_000,
+    targetUsd: 0.03,
   },
   // Not cross-checked: after a strong solve there is no budget left to act on
   // a disagreement, and a weak checker would mostly raise false alarms.
   // Not grok-4.7, despite its strength: it ignores max_tokens (see
   // IGNORES_OUTPUT_CAP in lib/models.ts), so no budget can bound it.
   hard: {
-    primary: env("DSOLVE_MODEL_HARD"),
-    fallbacks: cfgModels("DSOLVE_MODEL_HARD_FALLBACK").filter((m) => m !== env("DSOLVE_MODEL_HARD")),
-    reasoningTokens: cfgInt("DSOLVE_HARD_REASONING"),
+    primary: env("DSOLVE_MODEL_HARD", "google/gemini-3.8-flash"),
+    fallbacks: [env("DSOLVE_MODEL_HARD_FALLBACK", "z-ai/glm-5.3-flashx")],
+    reasoningTokens: 12_000,
     targetUsd: 1, // effectively "whatever is left"
   },
 });
@@ -88,11 +86,11 @@ export const tiers = (): Record<Tier, TierConfig> => ({
  * not a different model; point DSOLVE_MODEL_ESCALATE elsewhere to change that.
  */
 export const escalationConfig = (): TierConfig => ({
-  primary: env("DSOLVE_MODEL_ESCALATE"),
+  primary: env("DSOLVE_MODEL_ESCALATE", "google/gemini-3.8-flash"),
   // Cheaper than the primary on purpose: every candidate gets the same
   // max_tokens, so a pricier fallback would shrink the primary's allowance.
-  fallbacks: cfgModels("DSOLVE_MODEL_ESCALATE_FALLBACK").filter((m) => m !== env("DSOLVE_MODEL_ESCALATE")),
-  reasoningTokens: cfgInt("DSOLVE_ESCALATE_REASONING"),
+  fallbacks: [env("DSOLVE_MODEL_ESCALATE_FALLBACK", "z-ai/glm-5.3-flashx")],
+  reasoningTokens: 10_000,
   targetUsd: 1,
 });
 
@@ -296,19 +294,34 @@ function warnUncapped(models: string[]) {
  * Answers a student's doubts about a finished solution: "explain this step",
  * free-form follow-ups. Text only, short outputs.
  */
-export const tutorModels = () => chain("DSOLVE_MODEL_TUTOR", "DSOLVE_MODEL_TUTOR_FALLBACK");
+export const tutorModels = () => [
+  env("DSOLVE_MODEL_TUTOR", "google/gemini-3.8-flash"),
+  env("DSOLVE_MODEL_TUTOR_FALLBACK", "z-ai/glm-5.3-flashx"),
+];
 
 /**
  * Writes fresh practice questions, each with its own worked solution and
  * answer key. Needs real reasoning: a wrong key is worse than no question.
  */
-export const practiceModels = () => chain("DSOLVE_MODEL_PRACTICE", "DSOLVE_MODEL_PRACTICE_FALLBACK");
+export const practiceModels = () => [
+  env("DSOLVE_MODEL_PRACTICE", "google/gemini-3.8-flash"),
+  env("DSOLVE_MODEL_PRACTICE_FALLBACK", "z-ai/glm-5.3-flashx"),
+];
 
 /**
  * Reads a photo of the student's own handwritten working (try-first mode) and
  * compares it with the saved reference solution. Vision, moderate reasoning.
  */
-export const graderModels = () => chain("DSOLVE_MODEL_GRADER", "DSOLVE_MODEL_GRADER_FALLBACK");
+export const graderModels = () => [
+  env("DSOLVE_MODEL_GRADER", "google/gemini-3.8-flash"),
+  env("DSOLVE_MODEL_GRADER_FALLBACK", "z-ai/glm-5.3-flashx"),
+];
+
+/** dSolve Live: transcribes the student's page every few seconds, so it must be quick, cheap and good at handwriting. */
+export const liveReaderModels = () => [env("DSOLVE_MODEL_LIVE_READER", "google/gemini-3.1-flash-lite")];
+
+/** dSolve Live: judges the transcribed lines and writes the hints. Text only. */
+export const liveModels = () => [env("DSOLVE_MODEL_LIVE", "openai/gpt-6-luna")];
 
 /** Every model id the app can reach, for `scripts/check-models.ts`. */
 export function allConfiguredModels(): string[] {
@@ -321,6 +334,8 @@ export function allConfiguredModels(): string[] {
     ...tutorModels(),
     ...practiceModels(),
     ...graderModels(),
+    ...liveReaderModels(),
+    ...liveModels(),
     esc.primary,
     ...esc.fallbacks,
   ];

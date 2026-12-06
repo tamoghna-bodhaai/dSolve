@@ -1,7 +1,7 @@
 import { NoObjectGeneratedError, Output, generateText } from "ai";
 import { z } from "zod";
 import { Budget, type CallRecord } from "./budget";
-import { cfgInt, cfgUsd, reasoningTokens } from "./config";
+import { cfgUsd } from "./config";
 import { IMAGE_TOKENS, estimateTokens } from "./models";
 import { openrouter } from "./openrouter";
 import type { ImageInput } from "./pipeline";
@@ -81,7 +81,7 @@ How to mark:
 - NEVER reveal the correct final answer or the correct value of the wrong line, in any field. If the attempt is not correct the solution stays locked, and your feedback must help them find the fix themselves: name the principle, point to the line, ask the right question.
 - If the photo is unreadable or is not an attempt at this question, say so with the matching verdict rather than guessing.`;
 
-export const graderBudgetUsd = () => cfgUsd("DSOLVE_GRADER_BUDGET_USD");
+export const graderBudgetUsd = () => cfgUsd("DSOLVE_GRADER_BUDGET_USD", 0.03);
 
 export async function runAttemptReview(args: {
   image: ImageInput;
@@ -101,7 +101,7 @@ export async function runAttemptReview(args: {
   const prompt = `${ctx}\n\nThe attached photo is the student's own working for this question. Mark it.`;
   const schemaTokens = estimateTokens(JSON.stringify(z.toJSONSchema(AttemptReviewSchema, { io: "input", unrepresentable: "any" })));
   const inputTokens = estimateTokens(GRADER_SYSTEM) + estimateTokens(prompt) + schemaTokens + IMAGE_TOKENS;
-  const p = plan(models, inputTokens, budget.cap, { output: cfgInt("DSOLVE_GRADER_OUTPUT"), reasoning: cfgInt("DSOLVE_GRADER_REASONING") });
+  const p = plan(models, inputTokens, budget.cap, { output: 1_400, reasoning: 4_000 });
   if (!p) throw new StudyBudgetError();
   const reservation = budget.reserve(p.worstCaseUsd);
   if (!reservation) throw new StudyBudgetError();
@@ -111,7 +111,7 @@ export async function runAttemptReview(args: {
     const result = await generateText({
       model: openrouter().chat(models[0], {
         models: models.length > 1 ? models : undefined,
-        reasoning: reasoningTokens(p.reasoningTokens),
+        reasoning: { max_tokens: p.reasoningTokens },
         usage: { include: true },
       }),
       maxOutputTokens: p.maxOutputTokens,
@@ -153,7 +153,13 @@ export function normalizeReview(r: AttemptReview): AttemptReview {
   };
 }
 
-const squash = (s: string) => s.replace(/\$|\\[,;!: ]|\s+|\\text\{|\\mathrm\{|[{}]/g, "").toLowerCase();
+export const squash = (s: string) => s.replace(/\$|\\[,;!: ]|\s+|\\text\{|\\mathrm\{|[{}]/g, "").toLowerCase();
+
+/** True if `text` states the reference answer. Answers too short to be distinctive never match. */
+export function leaksAnswer(text: string, referenceAnswer: string): boolean {
+  const key = squash(referenceAnswer);
+  return key.length >= 3 && squash(text).includes(key);
+}
 
 /**
  * Belt and braces for the "never reveal the answer" rule: if a still-locked
@@ -163,10 +169,7 @@ const squash = (s: string) => s.replace(/\$|\\[,;!: ]|\s+|\\text\{|\\mathrm\{|[{
  */
 export function scrubAnswer(r: AttemptReview, referenceAnswer: string): AttemptReview {
   if (UNLOCKS.has(r.verdict)) return r;
-  const key = squash(referenceAnswer);
-  if (key.length < 3) return r;
-  const leaks = (s: string) => squash(s).includes(key);
-  const clean = (s: string) => (leaks(s) ? "(Withheld — it would give the answer away.)" : s);
+  const clean = (s: string) => (leaksAnswer(s, referenceAnswer) ? "(Withheld — it would give the answer away.)" : s);
   return {
     ...r,
     summary: clean(r.summary),

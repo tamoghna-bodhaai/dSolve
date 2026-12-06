@@ -1,5 +1,4 @@
-import { activeClerkSessions, deleteClerkUser, revokeClerkSessions, setClerkBanned } from "./clerk";
-import { track } from "./analytics";
+import { generateCode, hashCode, isEmail, normalizeEmail, revokeUserSessions } from "./auth";
 import { adjust } from "./credits";
 import { db } from "./db";
 import { HttpError } from "./http";
@@ -28,6 +27,9 @@ export interface StudentRow {
   note: string;
   created_at: Date;
   last_login_at: Date | null;
+  locked_until: Date | null;
+  /** Computed in SQL so the UI never compares against its own clock. */
+  is_locked: boolean;
   solves: number;
   spent_usd: number;
   last_active: Date | null;
@@ -36,7 +38,8 @@ export interface StudentRow {
 export async function listStudents(q = ""): Promise<StudentRow[]> {
   const like = `%${q.trim().toLowerCase()}%`;
   return db()<StudentRow[]>`
-    SELECT u.id, u.email, u.credits, u.status, u.note, u.created_at, u.last_login_at,
+    SELECT u.id, u.email, u.credits, u.status, u.note, u.created_at, u.last_login_at, u.locked_until,
+           COALESCE(u.locked_until > now(), false) AS is_locked,
            COALESCE(x.solves, 0)::int AS solves, COALESCE(x.spent, 0)::float8 AS spent_usd, x.last_active
     FROM users u
     LEFT JOIN (
@@ -48,25 +51,31 @@ export async function listStudents(q = ""): Promise<StudentRow[]> {
     LIMIT 500`;
 }
 
-/*
- * Students create their own accounts through Clerk; there is no "create" or
- * "reset code" here any more. Changes that affect sign-in are mirrored to
- * Clerk, but the local row stays authoritative: requireUser refuses a paused
- * student even if the Clerk call below failed.
- */
-
-async function clerkIdOf(id: string): Promise<string | null> {
-  const [r] = await db()<{ clerk_id: string | null }[]>`SELECT clerk_id FROM users WHERE id = ${id}`;
-  return r?.clerk_id ?? null;
+export async function createStudent(args: { email: string; credits: number; note: string }, actor: string, ip: string) {
+  const email = normalizeEmail(args.email);
+  if (!isEmail(email)) throw new HttpError(400, "That isn't a valid email address.");
+  const credits = Math.max(0, Math.min(100_000, Math.floor(args.credits)));
+  const code = generateCode();
+  const sql = db();
+  const [exists] = await sql`SELECT 1 FROM users WHERE email = ${email}`;
+  if (exists) throw new HttpError(409, "A student with that email already exists.");
+  const [u] = await sql<{ id: string }[]>`
+    INSERT INTO users (email, code_hash, credits, note) VALUES (${email}, ${await hashCode(code)}, 0, ${args.note.slice(0, 200)})
+    RETURNING id`;
+  if (credits > 0) await adjust(u.id, credits, "grant:initial", "", actor);
+  await audit(actor, "student.create", email, { credits }, ip);
+  return { id: u.id, email, code };
 }
 
-/** Best effort: logs instead of failing the admin action. */
-async function mirror(what: string, fn: () => Promise<unknown>) {
-  try {
-    await fn();
-  } catch (err) {
-    console.error(`[admin] clerk ${what} failed`, err);
-  }
+export async function resetCode(id: string, actor: string, ip: string) {
+  const code = generateCode();
+  const [u] = await db()<{ email: string }[]>`
+    UPDATE users SET code_hash = ${await hashCode(code)}, failed_logins = 0, locked_until = NULL
+    WHERE id = ${id} RETURNING email`;
+  if (!u) throw new HttpError(404, "No such student.");
+  await revokeUserSessions(id);
+  await audit(actor, "student.reset-code", u.email, {}, ip);
+  return { email: u.email, code };
 }
 
 export async function updateStudent(
@@ -80,12 +89,7 @@ export async function updateStudent(
   if (!u) throw new HttpError(404, "No such student.");
   if (change.status) {
     await sql`UPDATE users SET status = ${change.status} WHERE id = ${id}`;
-    const clerkId = await clerkIdOf(id);
-    if (clerkId) {
-      const pause = change.status === "disabled";
-      await mirror(pause ? "ban" : "unban", () => setClerkBanned(clerkId, pause));
-      if (pause) await mirror("revoke sessions", () => revokeClerkSessions(clerkId));
-    }
+    if (change.status === "disabled") await revokeUserSessions(id);
     await audit(actor, `student.${change.status === "disabled" ? "disable" : "enable"}`, u.email, {}, ip);
   }
   if (typeof change.note === "string") {
@@ -95,28 +99,14 @@ export async function updateStudent(
     const reason = (change.reason ?? "").trim().slice(0, 120) || "manual";
     const balance = await adjust(id, change.creditDelta, change.creditDelta > 0 ? "grant" : "deduct", reason, actor);
     await audit(actor, "student.credits", u.email, { delta: change.creditDelta, reason, balance }, ip);
-    track(id, "credits_granted", { delta: change.creditDelta, balance });
   }
   if (change.revokeSessions) {
-    const clerkId = await clerkIdOf(id);
-    if (clerkId) await revokeClerkSessions(clerkId);
+    await revokeUserSessions(id);
     await audit(actor, "student.revoke-sessions", u.email, {}, ip);
   }
 }
 
 export async function deleteStudent(id: string, actor: string, ip: string) {
-  // Clerk first: if the Clerk user survived, they could sign straight back in
-  // and get a fresh row with a new sign-up grant. The user.deleted webhook
-  // that follows finds the row already gone, which is fine.
-  const clerkId = await clerkIdOf(id);
-  if (clerkId) {
-    try {
-      await deleteClerkUser(clerkId);
-    } catch (err) {
-      console.error("[admin] clerk delete failed", err);
-      throw new HttpError(502, "Couldn't delete the student's sign-in account. Nothing was deleted; try again.");
-    }
-  }
   const [u] = await db()<{ email: string }[]>`DELETE FROM users WHERE id = ${id} RETURNING email`;
   if (!u) throw new HttpError(404, "No such student.");
   await audit(actor, "student.delete", u.email, {}, ip);
@@ -126,18 +116,18 @@ export async function studentDetail(id: string) {
   const sql = db();
   const [student] = await listStudentsById(id);
   if (!student) return null;
-  const clerkId = await clerkIdOf(id);
-  const [ledger, usage, liveSessions] = await Promise.all([
+  const [ledger, usage, sessions] = await Promise.all([
     sql`SELECT delta, balance_after, reason, ref, actor, created_at FROM credit_ledger WHERE user_id = ${id} ORDER BY created_at DESC LIMIT 100`,
     sql`SELECT id, kind, solve_id, credits, cost_usd, ms, status, error, created_at FROM usage_events WHERE user_id = ${id} ORDER BY created_at DESC LIMIT 100`,
-    clerkId ? activeClerkSessions(clerkId).catch(() => 0) : Promise.resolve(0),
+    sql`SELECT count(*)::int AS n, max(created_at) AS latest FROM sessions WHERE user_id = ${id} AND expires_at > now()`,
   ]);
-  return { student, ledger, usage, sessions: { n: liveSessions } };
+  return { student, ledger, usage, sessions: sessions[0] };
 }
 
 async function listStudentsById(id: string) {
   return db()<StudentRow[]>`
-    SELECT u.id, u.email, u.credits, u.status, u.note, u.created_at, u.last_login_at,
+    SELECT u.id, u.email, u.credits, u.status, u.note, u.created_at, u.last_login_at, u.locked_until,
+           COALESCE(u.locked_until > now(), false) AS is_locked,
            (SELECT count(*)::int FROM usage_events WHERE user_id = u.id AND kind = 'solve') AS solves,
            (SELECT COALESCE(sum(cost_usd), 0)::float8 FROM usage_events WHERE user_id = u.id) AS spent_usd,
            (SELECT max(created_at) FROM usage_events WHERE user_id = u.id) AS last_active
@@ -198,7 +188,8 @@ export async function overview() {
              count(*) FILTER (WHERE try_first AND hint_used)::int AS hint_used,
              (SELECT count(DISTINCT solve_id)::int FROM attempts WHERE created_at > ${week}) AS attempted,
              (SELECT count(*)::int FROM attempts a WHERE created_at > ${week} AND verdict = 'correct'
-                AND NOT EXISTS (SELECT 1 FROM attempts b WHERE b.solve_id = a.solve_id AND b.created_at < a.created_at)) AS first_try_correct
+                AND NOT EXISTS (SELECT 1 FROM attempts b WHERE b.solve_id = a.solve_id AND b.created_at < a.created_at)
+                AND NOT EXISTS (SELECT 1 FROM live_sessions l WHERE l.solve_id = a.solve_id)) AS first_try_correct
       FROM solves WHERE created_at > ${week}`,
   ]);
   return { totals: totals[0], byKind, byModel, latency, errors, students: students[0], daily, tryFirst: tryFirst[0] };

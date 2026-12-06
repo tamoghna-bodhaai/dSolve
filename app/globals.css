@@ -3,8 +3,17 @@
 
 /* ── tokens ──────────────────────────────────────────────────────────────── */
 
-/* Keep both palettes in the same layer so the dark selector's specificity
-   wins after Lightning CSS processes color-scheme. */
+/* Light is the base palette. The dark values live once, as inert `--d-*`
+   custom properties, and are remapped onto the live names by the two blocks
+   below — so adding a token means editing one list, not three.
+
+   All three blocks are wrapped in a single explicit `@layer base`, and that is
+   load-bearing. Left unlayered, Lightning CSS hoists the two dark blocks into
+   Tailwind's `base` layer (it rewrites them for `color-scheme`) while leaving
+   the light `:root` unlayered — and an unlayered declaration beats every
+   layer no matter its specificity, so the light values won even with
+   `data-theme="dark"` set. Naming the layer here keeps all three in the same
+   one, where specificity decides and `:root[data-theme="dark"]` wins. */
 
 @layer base {
   :root {
@@ -37,7 +46,29 @@
     --d-grid: #1c2230;
   }
 
-  /* lib/theme.ts resolves the saved System choice before paint. */
+  /* The remap. */
+
+  @media (prefers-color-scheme: dark) {
+    /* Pre-script and no-JS: follow the system unless light was pinned. */
+    :root:not([data-theme="light"]) {
+      color-scheme: dark;
+      --paper: var(--d-paper);
+      --card: var(--d-card);
+      --ink: var(--d-ink);
+      --ink-2: var(--d-ink-2);
+      --rule: var(--d-rule);
+      --rule-strong: var(--d-rule-strong);
+      --mark: var(--d-mark);
+      --mark-soft: var(--d-mark-soft);
+      --on-mark: var(--d-on-mark);
+      --work: var(--d-work);
+      --work-soft: var(--d-work-soft);
+      --grid: var(--d-grid);
+    }
+  }
+
+  /* An explicit choice wins in both directions. `lib/theme.ts` resolves
+     "system" to a concrete value before paint, so this is the normal path. */
   :root[data-theme="dark"] {
     color-scheme: dark;
     --paper: var(--d-paper);
@@ -222,75 +253,7 @@ body {
   animation: pulse-rule 1.4s ease-in-out infinite;
 }
 
-/* Indeterminate progress pinned to the top of the viewport (TopProgress). */
-.top-progress {
-  position: fixed;
-  inset: 0 0 auto 0;
-  z-index: 60;
-  height: 3px;
-  overflow: hidden;
-  background: color-mix(in oklab, var(--work) 14%, transparent);
-  pointer-events: none;
-}
-
-.top-progress__bar {
-  position: absolute;
-  inset-block: 0;
-  left: 0;
-  width: 40%;
-  border-radius: 999px;
-  background: linear-gradient(90deg, transparent, var(--work) 30%, var(--mark) 100%);
-  animation: top-progress 1.6s cubic-bezier(0.45, 0, 0.25, 1) infinite;
-}
-
-@keyframes top-progress {
-  from {
-    transform: translateX(-100%);
-  }
-  to {
-    transform: translateX(250%);
-  }
-}
-
-/* Ask-a-doubt avatar while a reply is being thought through. */
-.agent-thinking {
-  transform-origin: 42% 40%;
-  animation: agent-breathe 1.6s ease-in-out infinite;
-}
-
-.agent-thinking .agent-spark-small {
-  transform-origin: 75% 70%;
-  animation: agent-twinkle 1.6s ease-in-out infinite;
-}
-
-@keyframes agent-breathe {
-  0%,
-  100% {
-    transform: scale(0.88) rotate(0deg);
-  }
-  50% {
-    transform: scale(1.05) rotate(12deg);
-  }
-}
-
-@keyframes agent-twinkle {
-  0%,
-  100% {
-    opacity: 0.25;
-  }
-  50% {
-    opacity: 0.9;
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
-  /* No sweeping bar: a steady, softly filled track still says "busy". */
-  .top-progress__bar {
-    animation: none;
-    width: 100%;
-    opacity: 0.5;
-  }
-
   *,
   *::before,
   *::after {
@@ -299,54 +262,4 @@ body {
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
-}
-
-/* ── landing page ────────────────────────────────────────────────────────── */
-
-/* Pen strokes that write themselves. Give the path pathLength="1". */
-@keyframes pen {
-  to {
-    stroke-dashoffset: 0;
-  }
-}
-
-.pen {
-  stroke-dasharray: 1;
-  stroke-dashoffset: 1;
-  animation: pen var(--pen-dur, 0.9s) cubic-bezier(0.55, 0.1, 0.3, 1) var(--d, 0s) forwards;
-}
-
-/* A staggered `rise`: set --d for the delay. */
-.rise-d {
-  animation: rise 0.42s cubic-bezier(0.2, 0.7, 0.3, 1) var(--d, 0s) both;
-}
-
-/* The scanner passing over a photographed question, once. */
-@keyframes scan {
-  0% {
-    transform: translateY(-10%);
-    opacity: 0;
-  }
-  15%,
-  85% {
-    opacity: 1;
-  }
-  100% {
-    transform: translateY(1100%);
-    opacity: 0;
-  }
-}
-
-.scan-line {
-  animation: scan 1.3s ease-in-out var(--d, 0s) both;
-}
-
-@keyframes caret {
-  50% {
-    opacity: 0;
-  }
-}
-
-.caret {
-  animation: caret 1s steps(1) infinite;
 }

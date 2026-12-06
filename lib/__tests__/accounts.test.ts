@@ -1,14 +1,20 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { deleteStudent, updateStudent } from "../admin";
-import { AuthError, adminSession, requireUser } from "../auth";
+import { createStudent, resetCode, updateStudent } from "../admin";
+import {
+  MAX_FAILS_PER_ACCOUNT,
+  generateCode,
+  hashCode,
+  loginAdmin,
+  loginStudent,
+  requireUser,
+  verifyCode,
+} from "../auth";
 import { cfg, cfgInt, setOverrides } from "../config";
 import { InsufficientCreditsError, adjust, balanceOf, charge, refund } from "../credits";
 import { saveSettings } from "../settings";
 import { deleteSolve, getSolve, insertSolve, listSolves, markSolve, patchSolve } from "../solves";
 import type { Classification, Solution } from "../schemas";
-import { clerkMock } from "./helpers/clerk-mock";
 import { startTestDb } from "./helpers/pg";
-import { makeStudent } from "./helpers/students";
 
 let t: Awaited<ReturnType<typeof startTestDb>>;
 beforeAll(async () => {
@@ -16,116 +22,93 @@ beforeAll(async () => {
 }, 30_000);
 afterAll(async () => t?.stop());
 
-beforeEach(() => {
-  clerkMock.userId = null;
-  clerkMock.claims = undefined;
-  clerkMock.deleteFails = false;
+let ipSeq = 0;
+const login = (email: string, code: string) =>
+  loginStudent({ email, code, ip: `10.0.0.${++ipSeq}`, userAgent: "vitest" });
+
+const cookieReq = (token: string) => new Request("http://x/api", { headers: { cookie: `ds_session=${token}` } });
+
+describe("codes", () => {
+  it("are five digits, leading zeros kept", () => {
+    for (let i = 0; i < 200; i++) expect(generateCode()).toMatch(/^\d{5}$/);
+  });
+  it("hash and verify; a wrong code fails", async () => {
+    const h = await hashCode("04217");
+    expect(h).not.toContain("04217");
+    expect(await verifyCode("04217", h)).toBe(true);
+    expect(await verifyCode("04218", h)).toBe(false);
+  });
 });
 
-/** Signs in as a Clerk user with this verified email (or none). */
-function signInAs(clerkId: string, email: string | null, role: string | null = null) {
-  clerkMock.identities.set(clerkId, { email, role });
-  clerkMock.userId = clerkId;
-}
-
-const statusOf = (p: Promise<unknown>) =>
-  p.then(
-    () => 200,
-    (e) => (e instanceof AuthError ? e.status : 500),
-  );
-
-describe("student sign-in (Clerk)", () => {
-  it("rejects a request with no Clerk session", async () => {
-    expect(await statusOf(requireUser())).toBe(401);
-  });
-
-  it("creates the student on first request with the sign-up grant, once", async () => {
-    signInAs("user_new", "Asha@School.in");
-    const grant = cfgInt("DSOLVE_DEFAULT_CREDITS");
-    const s = await requireUser();
+describe("student sign-in", () => {
+  it("accepts the issued code, case-insensitive email, and the session authenticates", async () => {
+    const s = await createStudent({ email: "Asha@School.in", credits: 5, note: "" }, "admin", "");
     expect(s.email).toBe("asha@school.in");
-    expect(await balanceOf(s.userId)).toBe(grant);
-    // A second request finds the row; no second grant.
-    expect((await requireUser()).userId).toBe(s.userId);
-    const ledger = await t.sql`SELECT delta, reason FROM credit_ledger WHERE user_id = ${s.userId}`;
-    expect(ledger.map((r) => [r.delta, r.reason])).toEqual([[grant, "grant:signup"]]);
+    const r = await login("ASHA@school.in ", s.code);
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    const session = await requireUser(cookieReq(r.token));
+    expect(session.email).toBe("asha@school.in");
   });
 
-  it("concurrent first requests create one row and grant once", async () => {
-    signInAs("user_burst", "burst@x.in");
-    const sessions = await Promise.all(Array.from({ length: 6 }, () => requireUser()));
-    expect(new Set(sessions.map((s) => s.userId)).size).toBe(1);
-    const [{ n }] = await t.sql`SELECT count(*)::int AS n FROM credit_ledger WHERE user_id = ${sessions[0].userId} AND reason = 'grant:signup'`;
-    expect(n).toBe(1);
+  it("gives the same error for an unknown email and a wrong code", async () => {
+    await createStudent({ email: "b@x.in", credits: 0, note: "" }, "admin", "");
+    const a = await login("nobody@x.in", "12345");
+    const b = await login("b@x.in", "00000");
+    expect(a.ok || b.ok).toBe(false);
+    if (!a.ok && !b.ok) expect(a.error).toBe(b.error);
   });
 
-  it("links an existing student with the same email instead of duplicating", async () => {
-    const before = await makeStudent("old@x.in", 7);
-    signInAs("user_old", "OLD@x.in");
-    const s = await requireUser();
-    expect(s.userId).toBe(before.id);
-    expect(await balanceOf(s.userId)).toBe(7); // no sign-up grant on a link
+  it(`locks the account after ${MAX_FAILS_PER_ACCOUNT} misses, even against the right code`, async () => {
+    const s = await createStudent({ email: "lock@x.in", credits: 0, note: "" }, "admin", "");
+    const wrong = s.code === "11111" ? "22222" : "11111";
+    for (let i = 0; i < MAX_FAILS_PER_ACCOUNT; i++) expect((await login("lock@x.in", wrong)).ok).toBe(false);
+    const r = await login("lock@x.in", s.code);
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.status).toBe(429);
+    // An admin reset clears the lock and issues a new code.
+    const fresh = await resetCode((await t.sql`SELECT id FROM users WHERE email = 'lock@x.in'`)[0].id, "admin", "");
+    expect((await login("lock@x.in", fresh.code)).ok).toBe(true);
   });
 
-  it("refuses a Clerk user without a verified email", async () => {
-    signInAs("user_unverified", null);
-    expect(await statusOf(requireUser())).toBe(403);
-    const [{ n }] = await t.sql`SELECT count(*)::int AS n FROM users WHERE clerk_id = 'user_unverified'`;
-    expect(n).toBe(0);
+  it("throttles one IP across many emails", async () => {
+    const ip = "10.9.9.9";
+    let last;
+    for (let i = 0; i < 21; i++) last = await loginStudent({ email: `x${i}@y.in`, code: "12345", ip, userAgent: "" });
+    expect(last && !last.ok && last.status).toBe(429);
   });
 
-  it("pausing a student refuses them, bans them in Clerk and signs them out; re-activating undoes it", async () => {
-    signInAs("user_off", "off@x.in");
-    const s = await requireUser();
-    await updateStudent(s.userId, { status: "disabled" }, "admin", "");
-    expect(await statusOf(requireUser())).toBe(403);
-    expect(clerkMock.banned.has("user_off")).toBe(true);
-    expect(clerkMock.revoked).toContain("user_off");
-    await updateStudent(s.userId, { status: "active" }, "admin", "");
-    expect(clerkMock.banned.has("user_off")).toBe(false);
-    expect(await statusOf(requireUser())).toBe(200);
-  });
-
-  it("deleting removes the Clerk user first, and keeps the row if Clerk fails", async () => {
-    const st = await makeStudent("gone@x.in", 0, { clerkId: "user_gone" });
-    clerkMock.deleteFails = true;
-    await expect(deleteStudent(st.id, "admin", "")).rejects.toThrow(/Nothing was deleted/);
-    expect(await balanceOf(st.id)).toBe(0);
-    const [{ n: kept }] = await t.sql`SELECT count(*)::int AS n FROM users WHERE id = ${st.id}`;
-    expect(kept).toBe(1);
-    clerkMock.deleteFails = false;
-    await deleteStudent(st.id, "admin", "");
-    expect(clerkMock.deleted).toContain("user_gone");
-    const [{ n: left }] = await t.sql`SELECT count(*)::int AS n FROM users WHERE id = ${st.id}`;
-    expect(left).toBe(0);
+  it("disabling a student kills their live sessions", async () => {
+    const s = await createStudent({ email: "off@x.in", credits: 0, note: "" }, "admin", "");
+    const r = await login("off@x.in", s.code);
+    if (!r.ok) throw new Error("login failed");
+    await updateStudent(s.id, { status: "disabled" }, "admin", "");
+    await expect(requireUser(cookieReq(r.token))).rejects.toThrow();
   });
 });
 
-describe("admin (Clerk role)", () => {
-  it("admits a user whose Clerk publicMetadata.role is admin", async () => {
-    signInAs("user_admin", "head@dsolve.in", "admin");
-    expect(await adminSession()).toMatchObject({ role: "admin", email: "head@dsolve.in", userId: null });
+describe("admin sign-in", () => {
+  beforeEach(() => {
+    process.env.DSOLVE_ADMIN_EMAIL = "head@dsolve.in";
+    process.env.DSOLVE_ADMIN_CODE = "correct-horse-battery";
   });
-
-  it("turns away a signed-in student and a signed-out visitor", async () => {
-    signInAs("user_student", "kid@x.in", null);
-    expect(await adminSession()).toBeNull();
-    clerkMock.userId = null;
-    expect(await adminSession()).toBeNull();
+  it("needs both the email and the code from env", async () => {
+    const ok = await loginAdmin({ email: "Head@dsolve.in", code: "correct-horse-battery", ip: "10.1.1.1", userAgent: "" });
+    expect(ok.ok).toBe(true);
+    const bad = await loginAdmin({ email: "head@dsolve.in", code: "correct-horse-batter", ip: "10.1.1.2", userAgent: "" });
+    expect(bad.ok).toBe(false);
   });
-
-  it("trusts a non-admin role claim in the session token without calling Clerk", async () => {
-    signInAs("user_claims", "c@x.in", "admin");
-    clerkMock.claims = { metadata: { role: "student" } };
-    const lookups = clerkMock.identityLookups;
-    expect(await adminSession()).toBeNull();
-    expect(clerkMock.identityLookups).toBe(lookups);
+  it("is off when the code is too short", async () => {
+    process.env.DSOLVE_ADMIN_CODE = "short";
+    const r = await loginAdmin({ email: "head@dsolve.in", code: "short", ip: "10.1.1.3", userAgent: "" });
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.status).toBe(503);
   });
 });
 
 describe("credits", () => {
   it("never oversell: 10 concurrent charges against 5 credits, exactly 5 win", async () => {
-    const s = await makeStudent("race@x.in", 5);
+    const s = await createStudent({ email: "race@x.in", credits: 5, note: "" }, "admin", "");
     const results = await Promise.allSettled(Array.from({ length: 10 }, () => charge(s.id, 1, "solve")));
     expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(5);
     expect(results.filter((r) => r.status === "rejected" && r.reason instanceof InsufficientCreditsError)).toHaveLength(5);
@@ -135,7 +118,7 @@ describe("credits", () => {
   });
 
   it("refunds and grants are ledgered; deductions floor at zero", async () => {
-    const s = await makeStudent("led@x.in", 3);
+    const s = await createStudent({ email: "led@x.in", credits: 3, note: "" }, "admin", "");
     await charge(s.id, 2, "solve", "abc");
     expect(await refund(s.id, 2, "solve", "abc")).toBe(3);
     expect(await adjust(s.id, -10, "deduct", "", "admin")).toBe(0);
@@ -166,8 +149,8 @@ describe("saved solves", () => {
   const base = { source: "photo" as const, instruction: "", status: "ok" as const, classification: cls, solution: sol, tier: null, meta: null, thumb: null, costUsd: 0.01, credits: 1 };
 
   it("are visible only to their owner", async () => {
-    const a = await makeStudent("own-a@x.in");
-    const b = await makeStudent("own-b@x.in");
+    const a = await createStudent({ email: "own-a@x.in", credits: 0, note: "" }, "admin", "");
+    const b = await createStudent({ email: "own-b@x.in", credits: 0, note: "" }, "admin", "");
     const id = await insertSolve({ ...base, userId: a.id, tryFirst: false });
     expect((await getSolve(a.id, id))?.solution.finalAnswer).toBe("4.9 m/s^2");
     expect(await getSolve(b.id, id)).toBeNull();
@@ -179,7 +162,7 @@ describe("saved solves", () => {
   });
 
   it("try-first solves hide the working and answer until unlocked, but keep the hint", async () => {
-    const a = await makeStudent("tf@x.in");
+    const a = await createStudent({ email: "tf@x.in", credits: 0, note: "" }, "admin", "");
     const id = await insertSolve({ ...base, userId: a.id, tryFirst: true });
     const locked = await getSolve(a.id, id);
     expect(locked?.locked).toBe(true);

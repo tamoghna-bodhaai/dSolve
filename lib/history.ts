@@ -43,8 +43,6 @@ export interface SolveRecord {
   explanations?: Record<string, string>;
   /** Practice sets generated from this question, oldest first. */
   practice?: SavedPracticeSet[];
-  /** How many practice sets exist, on list rows where `practice` itself is left out. */
-  practiceSets?: number;
   /*
    * Server-side fields. Absent on records that never left the browser.
    */
@@ -207,7 +205,7 @@ export class SignedOutError extends Error {
   }
 }
 
-async function api<T>(url: string, init?: RequestInit): Promise<T> {
+export async function api<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(url, { ...init, headers: { "content-type": "application/json", ...init?.headers } });
   if (res.status === 401) {
     redirectToLogin();

@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRef, useState } from "react";
 import { ClassificationChip } from "@/components/ClassificationChip";
 import { MathMarkdown } from "@/components/MathMarkdown";
@@ -94,6 +95,14 @@ export function TryFirstPanel({ record, onChange }: { record: SolveRecord; onCha
           </ol>
         ) : null}
       </section>
+
+      <Link
+        href={`/live/${record.id}`}
+        className="flex items-center justify-between gap-3 rounded-lg bg-work px-4 py-3 font-sans text-sm font-medium text-paper hover:opacity-90"
+      >
+        <span>Work on this live, with a tutor watching your page</span>
+        <span aria-hidden>→</span>
+      </Link>
 
       {last ? <AttemptReviewCard attempt={last} index={attempts.length - 1} solutionOpen={false} /> : null}
 

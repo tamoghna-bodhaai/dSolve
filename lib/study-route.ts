@@ -124,7 +124,7 @@ export function streamStudy(
             t: "error",
             message:
               err instanceof MissingApiKeyError
-                ? "dSolve is not set up to answer right now. Nothing was charged — please tell whoever runs your account."
+                ? "The server is missing its OpenRouter API key."
                 : err instanceof StudyBudgetError || refused
                   ? failure
                   : `Something went wrong.${job.credits > 0 ? " Your credits were refunded." : ""} Please try again.`,

@@ -3,8 +3,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Capture } from "@/components/Capture";
 import { setTryFirstPreference, useAccount } from "@/lib/account";
-import { trackClient } from "@/lib/analytics-client";
-import { loadDraft, saveDraft } from "@/lib/compose-draft";
 import type { PreparedImage } from "@/lib/image";
 import type { SolveInput } from "@/lib/solve-input";
 import { PhotoEditor } from "./PhotoEditor";
@@ -19,35 +17,22 @@ type Mode = "photo" | "text";
  * component so the options a student set survive switching between a photo
  * and typing — which is exactly what someone does when a photo won't read.
  */
-export function Composer({ onSubmit }: { onSubmit: (input: SolveInput) => void }) {
+export function Composer({
+  onSubmit,
+  live = false,
+}: {
+  onSubmit: (input: SolveInput) => void;
+  /** Starting a live session: always locked, so the try-first choice is moot. */
+  live?: boolean;
+}) {
   const account = useAccount();
   const [mode, setMode] = useState<Mode>("photo");
   const [image, setImage] = useState<PreparedImage | null>(null);
   const [text, setText] = useState("");
   const [instruction, setInstruction] = useState("");
-  const [tryFirst, setTryFirst] = useState(false);
+  const [tryFirstChoice, setTryFirst] = useState(false);
+  const tryFirst = live || tryFirstChoice;
   const [prefLoaded, setPrefLoaded] = useState(false);
-  const [draftLoaded, setDraftLoaded] = useState(false);
-
-  // Bring back whatever was here before: a peek at /history, a reload or a
-  // failed solve should never cost the student their photo or their typing.
-  // Read after mount, since sessionStorage does not exist on the server.
-  useEffect(() => {
-    const d = loadDraft();
-    /* eslint-disable react-hooks/set-state-in-effect -- one-time restore after hydration */
-    if (d) {
-      setMode(d.mode);
-      setText(d.text);
-      setInstruction(d.instruction);
-      setImage(d.image);
-    }
-    setDraftLoaded(true);
-    /* eslint-enable react-hooks/set-state-in-effect */
-  }, []);
-
-  useEffect(() => {
-    if (draftLoaded) saveDraft({ mode, text, instruction, image });
-  }, [draftLoaded, mode, text, instruction, image]);
 
   // The student's last try-first choice is the default for the next question.
   useEffect(() => {
@@ -67,7 +52,6 @@ export function Composer({ onSubmit }: { onSubmit: (input: SolveInput) => void }
 
   const submit = () => {
     if (!ready) return;
-    trackClient("capture_started", { mode, try_first: tryFirst, has_instruction: instruction.trim().length > 0 });
     if (mode === "photo" && image) onSubmit({ kind: "photo", image, instruction, tryFirst });
     else onSubmit({ kind: "text", text, instruction, tryFirst });
   };
@@ -112,6 +96,7 @@ export function Composer({ onSubmit }: { onSubmit: (input: SolveInput) => void }
             onInstruction={setInstruction}
             tryFirst={tryFirst}
             onTryFirst={changeTryFirst}
+            live={live}
             onSubmit={submit}
             disabled={!ready}
           />

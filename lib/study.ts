@@ -1,7 +1,7 @@
 import { NoObjectGeneratedError, Output, streamText } from "ai";
 import { z } from "zod";
 import { Budget, type CallRecord, type CallRole } from "./budget";
-import { cfgEffort, cfgInt, cfgUsd, reasoningTokens } from "./config";
+import { cfgUsd } from "./config";
 import { affordableOutputTokens, costOf, estimateTokens, worstCaseCost } from "./models";
 import { openrouter } from "./openrouter";
 import {
@@ -79,8 +79,8 @@ export const PracticeRequestSchema = z.object({
 
 /* ---------------------------------------------------------------- budgets */
 
-export const tutorBudgetUsd = () => cfgUsd("DSOLVE_TUTOR_BUDGET_USD");
-export const practiceBudgetUsd = () => cfgUsd("DSOLVE_PRACTICE_BUDGET_USD");
+export const tutorBudgetUsd = () => cfgUsd("DSOLVE_TUTOR_BUDGET_USD", 0.01);
+export const practiceBudgetUsd = () => cfgUsd("DSOLVE_PRACTICE_BUDGET_USD", 0.06);
 
 export class StudyBudgetError extends Error {
   constructor() {
@@ -160,7 +160,6 @@ How to answer:
 - Match the student's level. Use the notation and conventions of the solution they read.
 - If the student's premise is wrong, say so kindly and show why.
 - If the doubt reveals the solution itself has an error, say so plainly and give the correction.
-- Name quantities exactly, never by a neighbouring concept: kinetic friction is not "maximum static friction", weight is not mass, speed is not velocity, heat is not temperature. If the solution assumed something (such as μk = μs), say it is an assumption rather than a fact.
 - If asked something unrelated to studying, steer back to the question in one line.`;
 
 const STEP_SIMPLER = `Explain ONLY step STEP_N of the solution, for a student who did not follow it.
@@ -182,7 +181,7 @@ Rules:
 - Hit the requested difficulty on this scale: 1 = one-step recall or substitution, 2 = two steps, 3 = multi-step standard method, 4 = non-obvious insight or combines topics, 5 = JEE Advanced hardest.
 - Use the requested format exactly. 'mcq': four options, exactly one correct. 'multi': four options, one or more correct (JEE Advanced style) — vary how many are correct across questions. 'numerical': answer is a decimal number in the stated unit. 'integer': answer is a whole number (JEE integer type), choose values so it comes out exact. 'subjective': a short-answer, proof or derivation question marked by the student.
 - Solve each question COMPLETELY in 'steps' BEFORE you write finalAnswer, correctOptions or numericAnswer, and take the key from that working. A wrong answer key is the worst possible failure — if a question does not come out cleanly, change the question.
-- For MCQs, make the distractors the answers students get from real mistakes (a dropped factor, a sign error, sin for cos), never random values. Place the correct option at varied positions. Name each distractor's mistake in optionTraps, so a student who picks it is told what went wrong without being given the answer.
+- For MCQs, make the distractors the answers students get from real mistakes (a dropped factor, a sign error, sin for cos), never random values. Place the correct option at varied positions.
 - Use standard values (g = 9.8 m/s² unless stated) and give every value the question needs. The question must be solvable from its own text alone, with no figure.
 - All mathematics as LaTeX ($…$ inline, $$…$$ display).`;
 
@@ -230,7 +229,7 @@ export async function* runTutor(req: TutorRequest, signal?: AbortSignal): AsyncG
   }
 
   const inputTokens = estimateTokens(TUTOR_SYSTEM) + messages.reduce((n, m) => n + estimateTokens(m.content), 0);
-  const p = plan(models, inputTokens, budget.cap, { reasoning: cfgInt("DSOLVE_TUTOR_REASONING"), output: cfgInt("DSOLVE_TUTOR_OUTPUT") });
+  const p = plan(models, inputTokens, budget.cap, { reasoning: 1_500, output: 1_200 });
   if (!p) throw new StudyBudgetError();
   const reservation = budget.reserve(p.worstCaseUsd);
   if (!reservation) throw new StudyBudgetError();
@@ -239,7 +238,7 @@ export async function* runTutor(req: TutorRequest, signal?: AbortSignal): AsyncG
   const result = streamText({
     model: openrouter().chat(models[0], {
       models: models.length > 1 ? models : undefined,
-      reasoning: reasoningTokens(p.reasoningTokens),
+      reasoning: p.reasoningTokens > 0 ? { max_tokens: p.reasoningTokens } : undefined,
       usage: { include: true },
     }),
     maxOutputTokens: p.maxOutputTokens,
@@ -282,10 +281,7 @@ export async function* runPractice(
   // given a reasoning max_tokens of 8,400 spent 11,805 on reasoning and was
   // cut off mid-JSON. The schema already makes it show its working in
   // `steps` before the key, so heavy hidden thinking buys little here.
-  const want = {
-    output: cfgInt("DSOLVE_PRACTICE_OUTPUT_BASE") + req.count * cfgInt("DSOLVE_PRACTICE_OUTPUT_PER_QUESTION"),
-    reasoning: cfgInt("DSOLVE_PRACTICE_REASONING"),
-  };
+  const want = { output: 600 + req.count * 1_100, reasoning: 20_000 };
   const p = plan(models, inputTokens, budget.cap, want);
   if (!p) throw new StudyBudgetError();
   const reservation = budget.reserve(p.worstCaseUsd);
@@ -296,7 +292,7 @@ export async function* runPractice(
     const result = streamText({
       model: openrouter().chat(models[0], {
         models: models.length > 1 ? models : undefined,
-        reasoning: { effort: cfgEffort("DSOLVE_PRACTICE_EFFORT") },
+        reasoning: { effort: "low" },
         usage: { include: true },
       }),
       maxOutputTokens: p.maxOutputTokens,

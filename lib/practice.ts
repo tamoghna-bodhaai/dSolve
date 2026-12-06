@@ -99,11 +99,6 @@ export const PracticeQuestionSchema = z.object({
   options: z
     .array(z.string())
     .describe("For 'mcq' and 'multi': exactly four options, LaTeX allowed, without an 'A)' prefix. Empty array otherwise."),
-  optionTraps: z
-    .array(z.string())
-    .describe(
-      "For 'mcq' and 'multi': one entry per option, in the same order. For a wrong option, the specific mistake that produces it, addressed to the student in one short sentence ('You used μmg cos θ, but the block may not be sliding.'), never stating the correct option or value. Empty string for a correct option. Empty array for other formats.",
-    ),
   hint: z.string().describe("One nudge towards the method, without giving away any number or the answer."),
   steps: z
     .array(
@@ -164,11 +159,6 @@ export function normalizePracticeQuestion(q: PracticeQuestion): PracticeQuestion
     difficulty: Math.round(Math.min(5, Math.max(1, Number.isFinite(q.difficulty) ? q.difficulty : 3))),
     options: unmarkable ? [] : options,
     correctOptions: unmarkable ? [] : correct,
-    // One per option, and never on a correct one: a "trap" note there would
-    // tell the student which option is right.
-    optionTraps: unmarkable
-      ? []
-      : options.map((_, i) => (correct.includes(letterAt(i)) ? "" : (q.optionTraps?.[i] ?? "").trim())),
     numericAnswer: numeric && !unmarkable ? (format === "integer" ? Math.round(q.numericAnswer!) : q.numericAnswer) : null,
     tolerance: format === "numerical" && !unmarkable ? (q.tolerance ?? null) : null,
     unit: q.unit ?? "",

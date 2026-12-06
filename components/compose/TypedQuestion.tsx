@@ -3,7 +3,6 @@
 import { useRef } from "react";
 import { MathMarkdown } from "@/components/MathMarkdown";
 import { MAX_TYPED } from "@/lib/solve-input";
-import { type SymbolKind, applySymbol } from "@/lib/typed-math";
 
 /**
  * Typing a question instead of photographing it: for a question copied from
@@ -11,19 +10,19 @@ import { type SymbolKind, applySymbol } from "@/lib/typed-math";
  * pieces of notation a phone keyboard makes painful, and the preview shows
  * how the maths will be read before any credit is spent.
  */
-const SYMBOLS: { label: string; kind: SymbolKind; insert: string; caret?: number; title: string }[] = [
-  { label: "a/b", kind: "math", insert: "\\frac{}{}", caret: 6, title: "Fraction" },
-  { label: "√", kind: "math", insert: "\\sqrt{}", caret: 6, title: "Square root" },
-  { label: "x²", kind: "script", insert: "^{2}", title: "Power" },
-  { label: "x₁", kind: "script", insert: "_{1}", title: "Subscript" },
-  { label: "π", kind: "math", insert: "\\pi", title: "Pi" },
-  { label: "θ", kind: "math", insert: "\\theta", title: "Theta" },
-  { label: "°", kind: "plain", insert: "°", title: "Degree" },
-  { label: "∫", kind: "math", insert: "\\int_{a}^{b} \\, dx", caret: 7, title: "Integral" },
-  { label: "Σ", kind: "math", insert: "\\sum_{i=1}^{n}", title: "Sum" },
-  { label: "→", kind: "math", insert: "\\rightarrow", title: "Arrow (reactions, limits)" },
-  { label: "±", kind: "plain", insert: "±", title: "Plus-minus" },
-  { label: "×", kind: "plain", insert: "×", title: "Times" },
+const SYMBOLS: { label: string; insert: string; caret?: number; title: string }[] = [
+  { label: "a/b", insert: "$\\frac{}{}$", caret: 7, title: "Fraction" },
+  { label: "√", insert: "$\\sqrt{}$", caret: 7, title: "Square root" },
+  { label: "x²", insert: "^{2}", title: "Power" },
+  { label: "x₁", insert: "_{1}", title: "Subscript" },
+  { label: "π", insert: "$\\pi$", title: "Pi" },
+  { label: "θ", insert: "$\\theta$", title: "Theta" },
+  { label: "°", insert: "°", title: "Degree" },
+  { label: "∫", insert: "$\\int_{a}^{b} \\, dx$", caret: 8, title: "Integral" },
+  { label: "Σ", insert: "$\\sum_{i=1}^{n}$", title: "Sum" },
+  { label: "→", insert: "$\\rightarrow$", title: "Arrow (reactions, limits)" },
+  { label: "±", insert: "±", title: "Plus-minus" },
+  { label: "×", insert: "×", title: "Times" },
 ];
 
 export function TypedQuestion({
@@ -35,16 +34,16 @@ export function TypedQuestion({
 }) {
   const ref = useRef<HTMLTextAreaElement | null>(null);
 
-  const insert = (kind: SymbolKind, text: string, caret?: number) => {
+  const insert = (text: string, caret?: number) => {
     const el = ref.current;
-    const a = el?.selectionStart ?? value.length;
-    const b = el?.selectionEnd ?? value.length;
-    const edit = applySymbol(value, a, b, kind, text, caret);
-    onChange(edit.value.slice(0, MAX_TYPED));
-    if (!el) return;
+    if (!el) return onChange(value + text);
+    const { selectionStart: a, selectionEnd: b } = el;
+    const next = value.slice(0, a) + text + value.slice(b);
+    onChange(next);
     requestAnimationFrame(() => {
       el.focus();
-      el.setSelectionRange(edit.selStart, edit.selEnd);
+      const pos = a + (caret ?? text.length);
+      el.setSelectionRange(pos, pos);
     });
   };
 
@@ -57,7 +56,7 @@ export function TypedQuestion({
               key={s.label}
               type="button"
               title={s.title}
-              onClick={() => insert(s.kind, s.insert, s.caret)}
+              onClick={() => insert(s.insert, s.caret)}
               className="min-w-[2.25rem] shrink-0 rounded-md border border-rule bg-card px-2 py-1 font-serif text-sm text-ink hover:border-work hover:text-work"
             >
               {s.label}

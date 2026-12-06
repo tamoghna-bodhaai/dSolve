@@ -4,6 +4,7 @@ import Link from "next/link";
 import { use, useState } from "react";
 import {
   Badge,
+  CodeReveal,
   ErrorNote,
   PageTitle,
   Section,
@@ -33,13 +34,15 @@ interface Detail {
     note: string;
     created_at: string;
     last_login_at: string | null;
+    locked_until: string | null;
+    is_locked: boolean;
     solves: number;
     spent_usd: number;
     last_active: string | null;
   };
   ledger: { delta: number; balance_after: number; reason: string; ref: string; actor: string; created_at: string }[];
   usage: { id: number; kind: string; solve_id: string | null; credits: number; cost_usd: number; ms: number; status: string; error: string; created_at: string }[];
-  sessions: { n: number };
+  sessions: { n: number; latest: string | null };
 }
 
 interface SolveRow {
@@ -59,6 +62,7 @@ export default function StudentPage({ params }: { params: Promise<{ id: string }
   const router = useRouter();
   const { data, error, reload, setData } = useAdmin<Detail>(`/api/admin/users/${id}`);
   const solves = useAdmin<{ solves: SolveRow[] }>(`/api/admin/solves?user=${id}&limit=50`);
+  const [revealed, setRevealed] = useState<{ email: string; code: string } | null>(null);
   const [delta, setDelta] = useState("");
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
@@ -89,6 +93,7 @@ export default function StudentPage({ params }: { params: Promise<{ id: string }
   }
 
   const s = data.student;
+  const locked = s.is_locked;
   const n = Number(delta);
   const validDelta = Number.isInteger(n) && n !== 0;
 
@@ -104,12 +109,19 @@ export default function StudentPage({ params }: { params: Promise<{ id: string }
         sub={
           <span className="flex flex-wrap items-center gap-2">
             {s.status === "disabled" ? <Badge tone="mark">paused</Badge> : <Badge tone="ok">active</Badge>}
+            {locked ? <Badge tone="mark">locked out until {when(s.locked_until)}</Badge> : null}
             <span>
-              Added {when(s.created_at)} · last seen {ago(s.last_login_at)} · {data.sessions.n} live session{data.sessions.n === 1 ? "" : "s"}
+              Added {when(s.created_at)} · last sign-in {ago(s.last_login_at)} · {data.sessions.n} live session{data.sessions.n === 1 ? "" : "s"}
             </span>
           </span>
         }
       />
+
+      {revealed ? (
+        <div className="mb-6">
+          <CodeReveal {...revealed} onClose={() => setRevealed(null)} />
+        </div>
+      ) : null}
 
       <div className="mb-8 grid grid-cols-2 gap-3 md:grid-cols-4">
         <Stat label="Credits" value={s.credits} tone={s.credits === 0 ? "mark" : undefined} />
@@ -164,6 +176,24 @@ export default function StudentPage({ params }: { params: Promise<{ id: string }
         <div className="rounded-lg border border-rule bg-card p-4">
           <p className="eyebrow mb-3">Access</p>
           <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              className={btnGhostCls}
+              disabled={busy}
+              onClick={async () => {
+                setBusy(true);
+                try {
+                  setRevealed(await adminFetch(`/api/admin/users/${id}/reset-code`, { method: "POST" }));
+                  void reload();
+                } catch (e) {
+                  setActionError(e instanceof Error ? e.message : "Failed.");
+                } finally {
+                  setBusy(false);
+                }
+              }}
+            >
+              {locked ? "Unlock & issue new code" : "Issue new code"}
+            </button>
             <button type="button" className={btnGhostCls} disabled={busy || data.sessions.n === 0} onClick={() => void patch({ revokeSessions: true })}>
               Sign out everywhere
             </button>
@@ -181,17 +211,9 @@ export default function StudentPage({ params }: { params: Promise<{ id: string }
                 <button
                   type="button"
                   className="rounded-md bg-mark px-2.5 py-1.5 font-sans text-xs font-medium text-on-mark"
-                  disabled={busy}
                   onClick={async () => {
-                    setBusy(true);
-                    setActionError(null);
-                    try {
-                      await adminFetch(`/api/admin/users/${id}`, { method: "DELETE" });
-                      router.push("/admin/students");
-                    } catch (e) {
-                      setActionError(e instanceof Error ? e.message : "Failed.");
-                      setBusy(false);
-                    }
+                    await adminFetch(`/api/admin/users/${id}`, { method: "DELETE" });
+                    router.push("/admin/students");
                   }}
                 >
                   Delete student and all their solves
@@ -219,7 +241,7 @@ export default function StudentPage({ params }: { params: Promise<{ id: string }
             />
           </label>
           <p className="mt-3 font-sans text-xs text-ink-2">
-            Pausing also blocks sign-in and signs the student out everywhere. Deleting removes their sign-in account and every solve; they could sign up again as a new student.
+            A new code signs the student out of every device and clears a lock-out. The old code stops working at once.
           </p>
         </div>
       </div>

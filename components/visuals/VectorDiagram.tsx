@@ -16,11 +16,11 @@ const COLOUR: Record<Spec["vectors"][number]["kind"], keyof typeof STROKE> = {
 /** Free-body and vector-addition diagrams. Hand-drawn SVG — no library. */
 export function VectorDiagram({ spec }: { spec: Spec }) {
   const [boxRef, width] = useWidth<HTMLDivElement>();
-  const height = Math.round(Math.min(420, Math.max(260, width * 0.72)));
+  const height = Math.round(Math.min(380, Math.max(240, width * 0.68)));
   const cx = width / 2;
   const cy = height / 2;
   // Leave room for the longest label outside the longest arrow.
-  const unit = Math.min(width, height) * 0.34;
+  const unit = Math.min(width, height) * 0.3;
   const id = "vec";
 
   /** Physics angles are CCW with y up; SVG's y grows downward. */
@@ -30,10 +30,6 @@ export function VectorDiagram({ spec }: { spec: Spec }) {
   };
 
   const maxMag = Math.max(0.0001, ...spec.vectors.map((v) => Math.abs(v.magnitude) || 1));
-
-  const arrows = spec.vectors.map((v) => vec(v.angleDeg, ((Math.abs(v.magnitude) || 1) / maxMag) * unit));
-  const obstacles = spec.shape === "incline" ? inclineObstacles(spec.inclineAngle ?? 30, cx, cy, unit) : [];
-  const labels = spec.mode === "freebody" ? placeLabels(spec.vectors, arrows, cx, cy, width, height, obstacles) : [];
 
   return (
     <Figure caption={spec.caption}>
@@ -52,9 +48,11 @@ export function VectorDiagram({ spec }: { spec: Spec }) {
 
           {spec.mode === "freebody"
             ? spec.vectors.map((v, i) => {
-                const { dx, dy } = arrows[i];
+                const len = (Math.abs(v.magnitude) || 1) / maxMag * unit;
+                const { dx, dy } = vec(v.angleDeg, len);
                 const colour = COLOUR[v.kind];
-                const at = labels[i];
+                const lx = cx + dx * 1.16;
+                const ly = cy + dy * 1.16;
                 return (
                   <g key={`${v.label}-${i}`}>
                     <line
@@ -67,7 +65,7 @@ export function VectorDiagram({ spec }: { spec: Spec }) {
                       strokeDasharray={v.kind === "component" ? "4 3" : undefined}
                       markerEnd={`url(#${id}-arrow-${colour})`}
                     />
-                    <Label x={at.x} y={at.y} anchor={at.anchor} text={v.label} colour={STROKE[colour]} />
+                    <Label x={lx} y={ly} text={v.label} colour={STROKE[colour]} />
                   </g>
                 );
               })
@@ -132,90 +130,16 @@ export function VectorDiagram({ spec }: { spec: Spec }) {
   );
 }
 
-/* ------------------------------------------------------------ label layout */
-
-const LABEL_SIZE = 13;
-/** Mono glyphs are ~0.6em wide; close enough to keep labels from colliding. */
-const labelWidth = (text: string) => text.length * LABEL_SIZE * 0.62;
-
-type Anchor = "start" | "middle" | "end";
-interface Placed {
-  x: number;
-  y: number;
-  anchor: Anchor;
-}
-
-/**
- * Where each free-body label goes. Every label sits just past its arrow's
- * tip and grows *away* from the arrow (left-anchored on a rightward arrow,
- * right-anchored on a leftward one), so a long label such as "mg sin 30°"
- * never spreads back over the body or the slope. A label that would overlap
- * one already placed is pushed further out along its own arrow.
- */
-function placeLabels(
-  vectors: Spec["vectors"],
-  arrows: { dx: number; dy: number }[],
-  cx: number,
-  cy: number,
-  width: number,
-  height: number,
-  obstacles: Box[] = [],
-): Placed[] {
-  const boxes: Box[] = [...obstacles];
-  const pad = 3;
-  return vectors.map((v, i) => {
-    const { dx, dy } = arrows[i];
-    const len = Math.hypot(dx, dy) || 1;
-    const ux = dx / len;
-    const uy = dy / len;
-    const anchor: Anchor = ux > 0.3 ? "start" : ux < -0.3 ? "end" : "middle";
-    const w = labelWidth(v.label);
-    const h = LABEL_SIZE + 2;
-
-    let placed: Placed = { x: cx + dx, y: cy + dy, anchor };
-    for (let step = 0; step < 6; step++) {
-      const gap = 10 + step * 10;
-      const x = cx + dx + ux * gap;
-      const y = cy + dy + uy * gap;
-      const x0 = anchor === "start" ? x : anchor === "end" ? x - w : x - w / 2;
-      const box = { x0: x0 - pad, y0: y - h / 2 - pad, x1: x0 + w + pad, y1: y + h / 2 + pad };
-      placed = { x, y, anchor };
-      const clear = !boxes.some((b) => box.x0 < b.x1 && box.x1 > b.x0 && box.y0 < b.y1 && box.y1 > b.y0);
-      if (clear || step === 5) {
-        boxes.push(box);
-        break;
-      }
-    }
-    // Keep it on the canvas.
-    const w0 = placed.anchor === "start" ? 0 : placed.anchor === "end" ? w : w / 2;
-    placed.x = Math.min(width - (w - w0) - 2, Math.max(w0 + 2, placed.x));
-    placed.y = Math.min(height - h / 2, Math.max(h / 2, placed.y));
-    return placed;
-  });
-}
-
-function Label({
-  x,
-  y,
-  text,
-  colour,
-  anchor = "middle",
-}: {
-  x: number;
-  y: number;
-  text: string;
-  colour: string;
-  anchor?: Anchor;
-}) {
+function Label({ x, y, text, colour }: { x: number; y: number; text: string; colour: string }) {
   if (!text) return null;
   return (
     <text
       x={x}
       y={y}
       fill={colour}
-      fontSize={LABEL_SIZE}
+      fontSize={13}
       fontFamily="var(--font-mono), monospace"
-      textAnchor={anchor}
+      textAnchor="middle"
       dominantBaseline="middle"
       // A halo keeps labels readable where they cross the body or another arrow.
       paintOrder="stroke"
@@ -226,37 +150,6 @@ function Label({
       {text}
     </text>
   );
-}
-
-/**
- * Where the slope sits. Forces all originate at (cx, cy), so the slope is
- * placed such that a block centred there RESTS on it rather than being cut
- * through by it: step half a block-height back along the outward normal,
- * then run the surface through that contact point.
- */
-function inclineGeometry(angle: number, cx: number, cy: number, unit: number) {
-  const r = (angle * Math.PI) / 180;
-  const s = unit * 0.42;
-  const base = unit * 1.5;
-  const rise = base * Math.tan(r);
-  const bx = cx - base / 2;
-  const halfBlock = s * 0.5;
-  const contactX = cx + Math.sin(r) * halfBlock;
-  const contactY = cy + Math.cos(r) * halfBlock;
-  const by = contactY + (contactX - bx) * Math.tan(r);
-  return { bx, by, base, rise };
-}
-
-type Box = { x0: number; y0: number; x1: number; y1: number };
-
-/** Thin boxes along the slope's base and upright, which labels must not sit on. */
-function inclineObstacles(angle: number, cx: number, cy: number, unit: number): Box[] {
-  const { bx, by, base, rise } = inclineGeometry(angle, cx, cy, unit);
-  const t = 4;
-  return [
-    { x0: bx, y0: by - t, x1: bx + base, y1: by + t },
-    { x0: bx + base - t, y0: by - rise, x1: bx + base + t, y1: by },
-  ];
 }
 
 function Body({
@@ -293,7 +186,21 @@ function Body({
       );
     case "incline": {
       const angle = inclineAngle ?? 30;
-      const { bx, by, base, rise } = inclineGeometry(angle, cx, cy, unit);
+      const r = (angle * Math.PI) / 180;
+      const base = unit * 1.5;
+      const rise = base * Math.tan(r);
+      const bx = cx - base / 2;
+
+      // Forces all originate at (cx, cy), so place the slope such that a block
+      // centred there RESTS on it rather than being cut through by it: step
+      // half a block-height back along the outward normal, then run the
+      // surface through that contact point.
+      const halfBlock = s * 0.5;
+      const nx = -Math.sin(r);
+      const ny = -Math.cos(r);
+      const contactX = cx - nx * halfBlock;
+      const contactY = cy - ny * halfBlock;
+      const by = contactY + (contactX - bx) * Math.tan(r);
 
       return (
         <g>

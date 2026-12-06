@@ -45,7 +45,7 @@ export function SavedSolution({ id }: { id: string }) {
       <AppHeader
         action={
           <Link
-            href="/solve"
+            href="/"
             className="rounded-md border border-rule px-2.5 py-1.5 font-sans text-sm font-medium text-ink hover:border-work"
           >
             New question
@@ -147,7 +147,7 @@ export function SavedSolution({ id }: { id: string }) {
                   classification={record.classification}
                   onResolve={(edited) => {
                     setPendingSolve({ kind: "edit", classification: edited, image: null, instruction: record.instruction ?? "", tryFirst: false });
-                    router.push("/solve");
+                    router.push("/");
                   }}
                 />
               </div>

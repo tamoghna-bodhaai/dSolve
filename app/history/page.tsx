@@ -73,7 +73,7 @@ export default function HistoryPage() {
         savedHref={null}
         action={
           <Link
-            href="/solve"
+            href="/"
             className="rounded-md border border-rule px-2.5 py-1.5 font-sans text-sm font-medium text-ink hover:border-work"
           >
             New question
@@ -198,7 +198,7 @@ export default function HistoryPage() {
             automatically.
           </p>
           <Link
-            href="/solve"
+            href="/"
             className="rounded-lg bg-ink px-4 py-2.5 font-sans text-sm font-medium text-paper hover:opacity-90"
           >
             Solve a question

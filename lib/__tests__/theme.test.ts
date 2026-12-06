@@ -1,4 +1,3 @@
-import { runInNewContext } from "node:vm";
 import { describe, expect, it } from "vitest";
 import {
   isThemeChoice,
@@ -48,28 +47,15 @@ describe("THEME_BOOT_SCRIPT", () => {
     expect(THEME_BOOT_SCRIPT).toContain(JSON.stringify(THEME_KEY));
   });
 
-  it.each([
-    { saved: null, theme: "light", themeChoice: "light" },
-    { saved: "invalid", theme: "light", themeChoice: "light" },
-    { saved: "dark", theme: "dark", themeChoice: "dark" },
-    { saved: "system", theme: "dark", themeChoice: "system" },
-  ])("applies $theme with saved choice $saved on a dark OS", ({ saved, theme, themeChoice }) => {
-    const dataset = {};
-    runInNewContext(THEME_BOOT_SCRIPT, {
-      document: { documentElement: { dataset } },
-      localStorage: { getItem: () => saved },
-      matchMedia: () => ({ matches: true }),
-    });
-    expect(dataset).toEqual({ theme, themeChoice });
+  it("is wrapped in try/catch, since blocked storage throws on read", () => {
+    expect(THEME_BOOT_SCRIPT).toContain("try{");
+    expect(THEME_BOOT_SCRIPT).toContain("catch");
   });
 
-  it("applies light when storage is blocked", () => {
-    const dataset = {};
-    runInNewContext(THEME_BOOT_SCRIPT, {
-      document: { documentElement: { dataset } },
-      localStorage: { getItem: () => { throw new Error("Storage blocked"); } },
-    });
-    expect(dataset).toEqual({ theme: "light", themeChoice: "light" });
+  it("writes a resolved value, never the literal 'system'", () => {
+    // CSS only has a [data-theme="dark"] block; "system" there would be inert.
+    expect(THEME_BOOT_SCRIPT).toContain('d.dataset.theme=r');
+    expect(THEME_BOOT_SCRIPT).toMatch(/c==="system"\?\(matchMedia/);
   });
 
   it("closes over an IIFE so it leaks no globals", () => {

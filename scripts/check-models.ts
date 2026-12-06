@@ -9,14 +9,18 @@
  *
  *   npm run check:models
  */
-import { PRICES_CHECKED_ON, catalog, honorsOutputCap } from "../lib/models";
+import { PRICES, PRICES_CHECKED_ON, honorsOutputCap } from "../lib/models";
 import {
   allConfiguredModels,
   checkerModel,
   classifierModel,
   diagramModels,
   escalationConfig,
+  graderModels,
+  liveModels,
+  practiceModels,
   tiers,
+  tutorModels,
 } from "../lib/router";
 import { OPENROUTER_MODELS_URL } from "../lib/openrouter";
 
@@ -55,6 +59,10 @@ async function main() {
     cfg.fallbacks.forEach((f, i) => note(f, `${tier}:fallback${i + 1}`));
   }
 
+  for (const [role, models] of Object.entries({ tutor: tutorModels(), practice: practiceModels(), grader: graderModels(), live: liveModels() })) {
+    models.forEach((m, i) => note(m, i === 0 ? role : `${role}:fallback${i}`));
+  }
+
   const problems: string[] = [];
 
   for (const id of allConfiguredModels()) {
@@ -74,7 +82,7 @@ async function main() {
 
     // The budget planner trusts lib/models.ts; a stale price there means
     // answers quietly cost more than the cap says.
-    const known = catalog()[id];
+    const known = PRICES[id];
     const liveIn = Number(m.pricing?.prompt ?? NaN) * 1e6;
     const liveOut = Number(m.pricing?.completion ?? NaN) * 1e6;
     const drifted = (planned: number, live: number) =>

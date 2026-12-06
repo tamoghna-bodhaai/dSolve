@@ -20,6 +20,7 @@ engineering view, and includes the plumbing a student never sees.
 | **M4 · Accounts, credits, admin** | Postgres, admin-issued logins, a fixed credit price per action with a ledger, server-side history, a full admin panel, layered settings. | done |
 | **M5 · Guided intake** | Instruction box ("only Q3, Q5 and Q7", "explain in Hinglish"), crop and rotate, typed input with a symbol bar, editable intake transcript that re-solves. | done (PDF upload open) |
 | **M6 · Try it first** | The solution is withheld until the student photographs their own working; it is marked line by line against the hidden solution; free hint; "I'm stuck". | done (step-by-step reveal open) |
+| **M7 · dSolve Live** | `/live`: the camera follows working on paper, the first wrong line is marked as it appears, a phone can be the camera for a laptop, hints come unasked at a mistake or a long pause. | built; checked with real models on rendered pages (4 Dec 2026), **not yet on real handwriting or a real phone** |
 
 Before M4 the app was **anonymous**: history lived only in the browser, the
 only spending control was an in-memory per-IP token bucket, and nobody could

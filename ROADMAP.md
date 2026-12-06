@@ -36,6 +36,8 @@ priority.
       their working (or gives up); a free hint shows the approach.
 - [x] **Check my working**: photograph your own handwritten attempt; the app
       points at the line where it went wrong.
+- [x] **dSolve Live**: a tutor that follows your working on paper through the
+      camera and marks a wrong line as you write it.
 - [ ] Reveal one step at a time.
 - [ ] Check a typed final answer only (no photo).
 

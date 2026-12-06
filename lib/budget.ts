@@ -33,7 +33,7 @@ export function maxBilledQuestions(): number {
   return Number.isInteger(n) && n >= 1 ? n : DEFAULT_MAX_QUESTIONS;
 }
 
-export type CallRole = "intake" | "solver" | "checker" | "diagram" | "tutor" | "practice" | "grader";
+export type CallRole = "intake" | "solver" | "checker" | "diagram" | "tutor" | "practice" | "grader" | "live";
 
 /** One model call, as recorded on the ledger and reported in `done`. */
 export interface CallRecord {

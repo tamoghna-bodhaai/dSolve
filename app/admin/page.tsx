@@ -26,7 +26,7 @@ interface Overview {
   live: { id: number; kind: string; email: string; stage: string; elapsedMs: number }[];
 }
 
-const KIND_LABEL: Record<string, string> = { solve: "Solves", tutor: "Doubts", practice: "Practice sets", attempt: "Try-first checks" };
+const KIND_LABEL: Record<string, string> = { solve: "Solves", tutor: "Doubts", practice: "Practice sets", attempt: "Try-first checks", live: "Live tutor" };
 
 export default function AdminOverview() {
   const { data, error, reload } = useAdmin<Overview>("/api/admin/stats", 10_000);

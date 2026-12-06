@@ -93,7 +93,7 @@ export function AttemptReviewCard({
           </details>
         ) : null}
         <p className="font-mono text-[0.625rem] uppercase tracking-wider text-ink-2">
-          {attempt.credits ? `${attempt.credits} credit` : "not charged"}
+          {attempt.credits ? `${attempt.credits} credit${attempt.credits === 1 ? "" : "s"}` : "not charged"}
         </p>
       </div>
     </article>

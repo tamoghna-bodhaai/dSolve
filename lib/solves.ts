@@ -125,7 +125,6 @@ export async function listSolves(userId: string, limit = 500): Promise<SolveReco
       thread: undefined,
       explanations: undefined,
       practice: undefined,
-      practiceSets: rec.practice?.length ?? 0,
     };
   });
 }

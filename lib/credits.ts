@@ -10,13 +10,14 @@ import { db } from "./db";
  * disagree.
  */
 
-export type Priced = "solve" | "attempt" | "practice" | "tutor";
+export type Priced = "solve" | "attempt" | "practice" | "tutor" | "live";
 
 const PRICE_KEY: Record<Priced, string> = {
   solve: "DSOLVE_PRICE_SOLVE",
   attempt: "DSOLVE_PRICE_ATTEMPT",
   practice: "DSOLVE_PRICE_PRACTICE",
   tutor: "DSOLVE_PRICE_TUTOR",
+  live: "DSOLVE_PRICE_LIVE",
 };
 
 /** Current price of one unit of `kind`, from admin settings / env / default. */
@@ -27,6 +28,7 @@ export interface Prices {
   attempt: number;
   practice: number;
   tutor: number;
+  live: number;
 }
 
 export const prices = (): Prices => ({
@@ -34,6 +36,7 @@ export const prices = (): Prices => ({
   attempt: priceOf("attempt"),
   practice: priceOf("practice"),
   tutor: priceOf("tutor"),
+  live: priceOf("live"),
 });
 
 export class InsufficientCreditsError extends Error {

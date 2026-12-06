@@ -3,8 +3,6 @@
 import { useEffect, useState } from "react";
 import {
   applyTheme,
-  DEFAULT_THEME_CHOICE,
-  isThemeChoice,
   readChoice,
   type ResolvedTheme,
   setChoice,
@@ -23,24 +21,26 @@ import {
  * Watches the OS setting and re-resolves while the choice is "system".
  *
  * Without this the "system" choice is frozen at page load: the boot script
- * writes a concrete `data-theme` at page load. Called from `useThemeChoice`
- * so the app header also keeps the resolved theme in sync with OS changes.
+ * writes a concrete `data-theme`, which then outranks the `prefers-color-scheme`
+ * block in CSS, so flipping the OS theme with the tab already open changes
+ * nothing. Called from `useThemeChoice` so it is mounted on every page via the
+ * header, not only where a themed diagram happens to be.
  */
 function useSystemSync() {
   useEffect(() => {
     if (typeof matchMedia !== "function") return;
     const mq = matchMedia("(prefers-color-scheme: dark)");
     const onChange = () => {
-      if (document.documentElement.dataset.themeChoice === "system") applyTheme("system");
+      if (readChoice() === "system") applyTheme("system");
     };
     mq.addEventListener("change", onChange);
     return () => mq.removeEventListener("change", onChange);
   }, []);
 }
 
-/** The stored choice, kept in sync between controls and across tabs. */
+/** The stored choice, kept in sync across tabs and with the OS. */
 export function useThemeChoice() {
-  const [choice, setLocal] = useState<ThemeChoice>(DEFAULT_THEME_CHOICE);
+  const [choice, setLocal] = useState<ThemeChoice>("system");
   useSystemSync();
 
   useEffect(() => {
@@ -48,24 +48,20 @@ export function useThemeChoice() {
     // first paint is whatever the pre-paint script in `layout.tsx` applied.
     // Deferred off a microtask so the extra render does not cascade
     // synchronously out of the effect body.
-    const onTheme = () => {
-      const current = document.documentElement.dataset.themeChoice;
-      setLocal(isThemeChoice(current) ? current : readChoice());
-    };
-    void Promise.resolve().then(onTheme);
+    void Promise.resolve().then(() => setLocal(readChoice()));
 
     const onStorage = (e: StorageEvent) => {
-      if (e.key === THEME_KEY || e.key === null) applyTheme(readChoice());
+      if (e.key === THEME_KEY || e.key === null) {
+        const next = readChoice();
+        setLocal(next);
+        applyTheme(next);
+      }
     };
-    window.addEventListener(THEME_EVENT, onTheme);
     window.addEventListener("storage", onStorage);
-    return () => {
-      window.removeEventListener(THEME_EVENT, onTheme);
-      window.removeEventListener("storage", onStorage);
-    };
+    return () => window.removeEventListener("storage", onStorage);
   }, []);
 
-  return [choice, setChoice] as const;
+  return [choice, (next: ThemeChoice) => { setLocal(next); setChoice(next); }] as const;
 }
 
 /**

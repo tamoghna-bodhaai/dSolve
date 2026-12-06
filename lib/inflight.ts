@@ -11,7 +11,7 @@ import { cfgInt } from "./config";
  * tracked, not capped here (the per-student token bucket covers them).
  */
 
-export type InflightKind = "solve" | "tutor" | "practice" | "attempt";
+export type InflightKind = "solve" | "tutor" | "practice" | "attempt" | "live";
 
 export interface Inflight {
   id: number;

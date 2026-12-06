@@ -419,11 +419,7 @@ export const StepSchema = z.object({
 
 /** The fields every solution shape shares; only the step shape differs. */
 const solutionFields = <S extends z.ZodType>(step: S) => ({
-  restatement: z
-    .string()
-    .describe(
-      "The question as the student was asked it, in one clear sentence and in its own terms. Never add a value, condition or simplification the question does not state. If solving needs an assumption, add it as a separate final sentence beginning 'Assuming'.",
-    ),
+  restatement: z.string().describe("The question in one clear sentence, with any implicit assumptions made explicit."),
   given: z.array(z.string()).describe("Known quantities with units, LaTeX allowed."),
   find: z.string().describe("What is being asked for."),
   approach: z

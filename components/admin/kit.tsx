@@ -22,7 +22,7 @@ export async function adminFetch<T>(url: string, init?: RequestInit): Promise<T>
   const res = await fetch(url, { ...init, headers: { "content-type": "application/json", ...init?.headers } });
   if (res.status === 401) {
     // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- full reload to the door
-    window.location.assign("/sign-in");
+    window.location.assign(`/admin/login?next=${encodeURIComponent(location.pathname + location.search)}`);
     throw new AdminFetchError("Signed out", 401, null);
   }
   const body = (await res.json().catch(() => null)) as Record<string, unknown> | null;
@@ -199,3 +199,35 @@ export const btnGhostCls =
   "rounded-md border border-rule px-2.5 py-1.5 font-sans text-xs font-medium text-ink-2 hover:border-work hover:text-work disabled:opacity-40";
 export const btnDangerCls =
   "rounded-md border border-rule px-2.5 py-1.5 font-sans text-xs font-medium text-ink-2 hover:border-mark hover:text-mark disabled:opacity-40";
+
+/** A copyable one-time secret: the student's access code. */
+export function CodeReveal({ email, code, onClose }: { email: string; code: string; onClose: () => void }) {
+  const [copied, setCopied] = useState(false);
+  const text = `dSolve sign-in\nEmail: ${email}\nCode: ${code}`;
+  return (
+    <div className="rise rounded-lg border-2 border-work bg-work-soft p-4">
+      <p className="eyebrow mb-2 text-work">Access code — shown once</p>
+      <div className="flex flex-wrap items-center gap-4">
+        <span className="font-mono text-4xl tracking-[0.3em] text-ink tabular-nums">{code}</span>
+        <div className="min-w-0 font-sans text-sm text-ink">
+          <p className="truncate">{email}</p>
+          <p className="text-xs text-ink-2">Give this to the student now. It can&apos;t be shown again — only reset.</p>
+        </div>
+      </div>
+      <div className="mt-3 flex gap-2">
+        <button
+          type="button"
+          className={btnCls}
+          onClick={() => {
+            void navigator.clipboard?.writeText(text).then(() => setCopied(true));
+          }}
+        >
+          {copied ? "Copied" : "Copy sign-in details"}
+        </button>
+        <button type="button" className={btnGhostCls} onClick={onClose}>
+          Done
+        </button>
+      </div>
+    </div>
+  );
+}
